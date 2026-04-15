@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
+import { showError } from '@/lib/toast'
 
 interface LogoUploadProps {
   onUpload: (url: string) => void
@@ -26,13 +27,13 @@ export default function LogoUpload({ onUpload, initialUrl }: LogoUploadProps) {
     const imageFile = files[0]
     
     if (!imageFile || !imageFile.type.startsWith('image/')) {
-      alert('Por favor selecciona solo archivos de imagen')
+      showError('Por favor selecciona solo archivos de imagen')
       return
     }
 
     // Validar tamaño (máximo 5MB)
     if (imageFile.size > 5 * 1024 * 1024) {
-      alert('La imagen debe ser menor a 5MB')
+      showError('La imagen debe ser menor a 5MB')
       return
     }
 
@@ -49,7 +50,7 @@ export default function LogoUpload({ onUpload, initialUrl }: LogoUploadProps) {
       reader.readAsDataURL(imageFile)
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al procesar la imagen')
+      showError('Error al procesar la imagen')
     } finally {
       setUploading(false)
     }

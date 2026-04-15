@@ -1,8 +1,9 @@
 import { db, COLLECTIONS, cleanupFirebaseConnection } from './firebase'
-import { 
-  Order, 
-  CreateOrderRequest, 
-  OrderFilters, 
+import { sendOrderCreatedEmail } from './emailService'
+import {
+  Order,
+  CreateOrderRequest,
+  OrderFilters,
   UpdateOrderRequest,
   OrderStatus,
   canTransitionTo,
@@ -12,6 +13,7 @@ import {
 } from '@/types/order'
 import { CustomerService } from './customerService'
 import { StoreService } from './storeService'
+import { CardService } from './cardService'
 import { OrderPricingService } from './orderPricing'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -51,29 +53,62 @@ export class OrderService {
       // Generar UUID único
       const uuid = uuidv4().split('-')[0].toUpperCase() // Primeros 8 caracteres
 
+      // Cachear email del cliente si existe
+      let customerEmail = orderData.customerEmail
+      if (orderData.customerId && !customerEmail) {
+        const customer = await CustomerService.getCustomerById(orderData.customerId)
+        if (customer?.email) {
+          customerEmail = customer.email
+        }
+      }
+
+      // Auto-create Card records from cardEntries
+      let cardIds: string[] = orderData.cardIds || []
+      const cardEntries = orderData.cardEntries || []
+
+      if (cardEntries.length > 0 && cardIds.length === 0) {
+        console.log(`🃏 Auto-creating ${cardEntries.length} card(s) from order entries...`)
+        cardIds = await CardService.createCardsFromEntries(cardEntries)
+        console.log(`✅ Created ${cardIds.length} card(s):`, cardIds)
+      }
+
       const orderToCreate = {
         ...orderData,
         uuid,
         customerName,
+        customerEmail,
         storeName,
+        cardEntries,
+        cardIds,
         total,
         status: 'pending' as const,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         timeline: generateInitialTimeline(),
         documentId: '',
-        // Incluir cardIds si se proporcionan
-        ...(orderData.cardIds && orderData.cardIds.length > 0 && { cardIds: orderData.cardIds })
       }
 
       const docRef = await collection.add(orderToCreate)
       await docRef.update({ documentId: docRef.id })
 
-      // Las cartas ahora solo se relacionan con órdenes
-      // La relación con el cliente se obtiene a través de la orden
-
       const doc = await docRef.get()
-      return doc.data() as Order
+      const order = doc.data() as Order
+
+      // Send email notification to customer (non-blocking)
+      if (customerEmail) {
+        const frontendUrl = process.env.FRONTEND_URL || 'https://pdtgrading.com'
+        sendOrderCreatedEmail({
+          customerName,
+          customerEmail,
+          orderUuid: uuid,
+          storeName,
+          cardNames: cardEntries.map(c => c.name),
+          total,
+          trackingUrl: `${frontendUrl}/track/${uuid}`,
+        }).catch(err => console.error('[OrderService] Email send failed:', err))
+      }
+
+      return order
     } finally {
       cleanupFirebaseConnection()
     }
@@ -305,6 +340,34 @@ export class OrderService {
       }
 
       return cards
+    } finally {
+      cleanupFirebaseConnection()
+    }
+  }
+
+  // Get order info for a list of card documentIds
+  static async getOrdersForCardIds(cardDocumentIds: string[]): Promise<Map<string, { orderId: string; orderUuid: string; status: OrderStatus }>> {
+    const result = new Map<string, { orderId: string; orderUuid: string; status: OrderStatus }>()
+    if (cardDocumentIds.length === 0) return result
+
+    try {
+      // Fetch all non-delivered orders and build reverse index
+      const snapshot = await db.collection(COLLECTIONS.ORDERS).get()
+      for (const doc of snapshot.docs) {
+        const order = doc.data() as Order
+        if (order.cardIds && order.cardIds.length > 0) {
+          for (const cardId of order.cardIds) {
+            if (cardDocumentIds.includes(cardId)) {
+              result.set(cardId, {
+                orderId: order.documentId,
+                orderUuid: order.uuid,
+                status: order.status,
+              })
+            }
+          }
+        }
+      }
+      return result
     } finally {
       cleanupFirebaseConnection()
     }

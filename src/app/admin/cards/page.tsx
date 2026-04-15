@@ -3,43 +3,53 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { Card } from '@/types/card'
+import { OrderStatus } from '@/types/order'
+import { Search, Plus, Eye, Pencil, Trash2, ChevronLeft, ChevronRight, X, Star, FileText, ArrowUpDown, Filter } from 'lucide-react'
+import { StatusBadge } from '@/components/admin/StatusBadge'
+import { showSuccess, showError } from '@/lib/toast'
+
+type StatusFilter = 'all' | OrderStatus | 'unassigned'
+
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'Todas' },
+  { value: 'unassigned', label: 'Sin asignar' },
+  { value: 'pending', label: 'Pendiente' },
+  { value: 'received', label: 'Recibida' },
+  { value: 'processing', label: 'En proceso' },
+  { value: 'completed', label: 'Completada' },
+  { value: 'shipped', label: 'Enviada' },
+  { value: 'delivered', label: 'Entregada' },
+]
 
 export default function AdminDashboard() {
   const [cards, setCards] = useState<Card[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [currentPage, setCurrentPage] = useState(1)
   const [totalCards, setTotalCards] = useState(0)
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc' | null>('desc')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
   const cardsPerPage = 20
 
   const fetchCards = useCallback(async () => {
     try {
       setLoading(true)
       const offset = (currentPage - 1) * cardsPerPage
-      let url = `/api/cards?limit=${cardsPerPage}&offset=${offset}`
-      if (sortOrder) {
-        url += `&sort=${sortOrder}`
-      }
+      const url = `/api/cards?limit=${cardsPerPage}&offset=${offset}&sort=${sortOrder}`
       const response = await fetch(url, {
-        headers: {
-          'x-api-key': process.env.NEXT_PUBLIC_API_KEY || ''
-        }
+        headers: { 'x-api-key': process.env.NEXT_PUBLIC_API_KEY || '' }
       })
-      
+
       if (response.ok) {
         const data = await response.json()
-        // Ensure we always set an array
         const cardsArray = Array.isArray(data.data?.cards) ? data.data.cards :
                           Array.isArray(data.data) ? data.data : []
         setCards(cardsArray)
         setTotalCards(data.meta?.pagination?.total || data.total || 0)
       } else {
-        console.error('Error fetching cards')
         setCards([])
       }
-    } catch (error) {
-      console.error('Error:', error)
+    } catch {
       setCards([])
       setTotalCards(0)
     } finally {
@@ -47,260 +57,286 @@ export default function AdminDashboard() {
     }
   }, [currentPage, sortOrder, cardsPerPage])
 
-  useEffect(() => {
-    fetchCards()
-  }, [fetchCards])
+  useEffect(() => { fetchCards() }, [fetchCards])
 
-
-  const handleDelete = async (certificationNumber: number) => {
-    if (!confirm('¿Estás seguro de que quieres eliminar esta carta?')) {
-      return
-    }
+  const handleDelete = async (e: React.MouseEvent, certificationNumber: number) => {
+    e.stopPropagation()
+    e.preventDefault()
+    if (!confirm('Estas seguro de que quieres eliminar esta carta?')) return
 
     try {
       const response = await fetch(`/api/cards/${certificationNumber}`, {
         method: 'DELETE',
-        headers: {
-          'x-api-key': process.env.NEXT_PUBLIC_API_KEY || ''
-        }
+        headers: { 'x-api-key': process.env.NEXT_PUBLIC_API_KEY || '' }
       })
-
       if (response.ok) {
+        showSuccess('Carta eliminada exitosamente')
         fetchCards()
       } else {
-        alert('Error al eliminar la carta')
+        showError('Error al eliminar la carta')
       }
-    } catch (error) {
-      console.error('Error:', error)
-      alert('Error al eliminar la carta')
+    } catch {
+      showError('Error al eliminar la carta')
     }
   }
 
-  const filteredCards = Array.isArray(cards) ? cards.filter(card =>
-    card.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    card.certificationNumber.toString().includes(searchTerm)
-  ) : []
+  const filteredCards = (Array.isArray(cards) ? cards : []).filter(card => {
+    const matchesSearch = !searchTerm ||
+      card.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      card.certificationNumber.toString().includes(searchTerm)
+
+    const orderInfo = (card as any).orderInfo
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'unassigned' && !orderInfo) ||
+      (orderInfo && orderInfo.status === statusFilter)
+
+    return matchesSearch && matchesStatus
+  })
 
   const totalPages = Math.ceil(totalCards / cardsPerPage)
 
+  // Skeleton loader
   if (loading) {
     return (
-      <div className="p-5">
-        <div className="d-flex flex-column align-items-center justify-content-center" style={{height: '300px'}}>
-          <div className="spinner-border text-primary mb-3" role="status">
-            <span className="visually-hidden">Loading...</span>
+      <div className="p-4">
+        <div className="d-flex justify-content-between align-items-center mb-4">
+          <div>
+            <div className="placeholder-glow"><span className="placeholder col-4" style={{height: '28px', display: 'block', borderRadius: '6px', width: '120px'}}></span></div>
+            <div className="placeholder-glow mt-2"><span className="placeholder col-6" style={{height: '14px', display: 'block', borderRadius: '4px', width: '200px'}}></span></div>
           </div>
-          <h5>Cargando cartas...</h5>
-          <small className="text-muted">Esto puede tomar unos segundos</small>
+          <div className="placeholder-glow"><span className="placeholder" style={{height: '36px', width: '120px', display: 'block', borderRadius: '6px'}}></span></div>
         </div>
+        <div className="placeholder-glow mb-4"><span className="placeholder col-12" style={{height: '44px', display: 'block', borderRadius: '8px'}}></span></div>
+        {[...Array(6)].map((_, i) => (
+          <div key={i} className="d-flex align-items-center gap-3 py-3 border-bottom">
+            <div className="placeholder-glow"><span className="placeholder" style={{width: '40px', height: '40px', display: 'block', borderRadius: '8px'}}></span></div>
+            <div className="flex-grow-1 placeholder-glow">
+              <span className="placeholder" style={{height: '16px', display: 'block', borderRadius: '4px', width: `${60 + i * 5}%`}}></span>
+              <span className="placeholder mt-1" style={{height: '12px', display: 'block', borderRadius: '4px', width: '30%'}}></span>
+            </div>
+            <div className="placeholder-glow"><span className="placeholder" style={{width: '60px', height: '24px', display: 'block', borderRadius: '12px'}}></span></div>
+          </div>
+        ))}
       </div>
     )
   }
 
   return (
     <div className="p-4">
-      {/* Header Section */}
-      <div className="mb-4">
-        <div className="d-flex justify-content-between align-items-center">
-          <div>
-            <h2 className="mb-2">Dashboard</h2>
-            <div className="d-flex align-items-center gap-3 text-muted small">
-              <div className="d-flex align-items-center gap-2">
-                <div className="bg-success rounded-circle" style={{width: '8px', height: '8px'}}></div>
-                <span>Total de cartas: <strong className="text-dark">{totalCards}</strong></span>
-              </div>
-              <div className="d-flex align-items-center gap-2">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>Última actualización: {new Date().toLocaleDateString()}</span>
-              </div>
-            </div>
-          </div>
-          
-          <div className="d-flex gap-2">
-            <Link href="/admin/import" className="btn btn-outline-success btn-sm">
-              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-              </svg>
-              Importar Excel
-            </Link>
-            <Link href="/admin/cards/new" className="btn btn-gradient btn-sm">
-              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-              Nueva Carta
-            </Link>
-          </div>
+      {/* Header */}
+      <div className="d-flex justify-content-between align-items-start mb-4">
+        <div>
+          <h2 className="mb-1 fw-bold">Cartas</h2>
+          <span className="text-muted" style={{fontSize: '0.875rem'}}>
+            {totalCards} carta{totalCards !== 1 ? 's' : ''} registrada{totalCards !== 1 ? 's' : ''}
+          </span>
+        </div>
+        <div className="d-flex gap-2">
+          <Link href="/admin/import" className="btn btn-outline-secondary btn-sm d-none d-md-inline-flex align-items-center" style={{minHeight: '40px'}}>
+            <FileText size={15} className="me-1" />
+            Importar
+          </Link>
+          <Link href="/admin/cards/new" className="btn btn-gradient d-inline-flex align-items-center" style={{minHeight: '40px'}}>
+            <Plus size={16} className="me-1" />
+            Nueva Carta
+          </Link>
         </div>
       </div>
 
-      {/* Search Section */}
-      <div className="mb-4">
-        <div className="position-relative">
-          <div className="position-absolute top-50 start-0 translate-middle-y ms-3">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="text-muted">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
+      {/* Search + Sort */}
+      <div className="d-flex gap-2 mb-3">
+        <div className="position-relative flex-grow-1">
+          <Search size={16} className="position-absolute top-50 translate-middle-y text-muted" style={{left: '14px'}} />
           <input
-            type="text"
-            placeholder="Buscar por nombre o número de certificación..."
-            className="form-control ps-5"
+            type="search"
+            placeholder="Buscar por nombre o # certificacion..."
+            className="form-control"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            style={{paddingLeft: '40px', minHeight: '44px'}}
           />
           {searchTerm && (
             <button
               onClick={() => setSearchTerm('')}
-              className="btn btn-link position-absolute top-50 end-0 translate-middle-y me-2 p-1 text-muted"
-              style={{fontSize: '0.8rem'}}
+              className="btn btn-link position-absolute top-50 end-0 translate-middle-y p-1 text-muted"
+              aria-label="Limpiar busqueda"
             >
-              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <X size={16} />
             </button>
           )}
         </div>
+        <button
+          className="btn btn-outline-secondary d-flex align-items-center gap-1"
+          onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
+          title={`Ordenar ${sortOrder === 'asc' ? 'descendente' : 'ascendente'}`}
+          style={{minHeight: '44px', minWidth: '44px'}}
+        >
+          <ArrowUpDown size={16} />
+          <span className="d-none d-md-inline">
+            {sortOrder === 'desc' ? 'Recientes' : 'Antiguas'}
+          </span>
+        </button>
+      </div>
+
+      {/* Status Filter Pills */}
+      <div className="d-flex gap-2 mb-4 overflow-auto pb-1" style={{scrollbarWidth: 'none'}}>
+        {STATUS_FILTERS.map(f => (
+          <button
+            key={f.value}
+            onClick={() => { setStatusFilter(f.value); setCurrentPage(1) }}
+            className={`btn btn-sm rounded-pill px-3 flex-shrink-0 ${
+              statusFilter === f.value
+                ? 'btn-primary'
+                : 'btn-outline-secondary'
+            }`}
+            style={{minHeight: '34px', fontSize: '0.8125rem', fontWeight: 500, transition: 'all 0.15s ease'}}
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
 
       {/* Cards Table */}
-      <div className="table-responsive">
-        <table className="table table-hover">
-          <thead className="table-light">
-            <tr>
-              <th>Carta</th>
-              <th>Set / Número</th>
-              <th>
-                <button 
-                  className="btn btn-link text-decoration-none p-0" 
-                  onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
-                >
-                  Certificación
-                  {sortOrder === 'asc' && ' ↑'}
-                  {sortOrder === 'desc' && ' ↓'}
-                </button>
-              </th>
-              <th>Grado Final</th>
-              <th>Fecha</th>
-              <th className="text-end">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredCards.map((card) => (
-              <tr key={card.certificationNumber} className="card-hover">
-                <td>
-                  <div className="d-flex align-items-center">
-                    <div className="gradient-bg text-white rounded p-2 me-3" style={{width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
-                      <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <div className="fw-semibold text-truncate" style={{maxWidth: '200px'}}>
-                        {card.name}
-                      </div>
-                      <span className="badge bg-light text-dark small mt-1">
-                        {card.rarity}
-                      </span>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <div className="fw-medium">{card.set}</div>
-                  <code className="small bg-light px-2 py-1 rounded">
-                    {card.number}
-                  </code>
-                </td>
-                <td>
-                  <span className="badge bg-primary">
-                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    #{card.certificationNumber}
-                  </span>
-                </td>
-                <td>
-                  <span className={`badge fw-bold ${
-                    card.finalGrade >= 9 
-                      ? 'badge-grade-high' 
-                      : card.finalGrade >= 7 
-                      ? 'badge-grade-medium' 
-                      : 'badge-grade-low'
-                  }`}>
-                    <svg width="12" height="12" fill="currentColor" viewBox="0 0 20 20" className="me-1">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                    {card.finalGrade}/10
-                  </span>
-                </td>
-                <td>
-                  <div className="small">
-                    {new Date(card.createdAt).toLocaleDateString('es-ES', { 
-                      day: '2-digit', 
-                      month: 'short', 
-                      year: 'numeric' 
-                    })}
-                  </div>
-                  <div className="text-muted" style={{fontSize: '0.75rem'}}>
-                    {new Date(card.createdAt).toLocaleTimeString('es-ES', { 
-                      hour: '2-digit', 
-                      minute: '2-digit' 
-                    })}
-                  </div>
-                </td>
-                <td className="text-end">
-                  <div className="btn-group btn-group-sm">
-                    <Link
-                      href={`/admin/cards/${card.certificationNumber}`}
-                      className="btn btn-outline-info"
-                    >
-                      <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                      Ver
-                    </Link>
-                    <Link
-                      href={`/admin/cards/${card.certificationNumber}/edit`}
-                      className="btn btn-outline-primary"
-                    >
-                      <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                      </svg>
-                      Editar
-                    </Link>
-                    <button
-                      onClick={() => handleDelete(card.certificationNumber)}
-                      className="btn btn-outline-danger"
-                    >
-                      <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                      Eliminar
-                    </button>
-                  </div>
-                </td>
+      <div className="card border-0" style={{boxShadow: '0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06)'}}>
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead>
+              <tr style={{borderBottom: '2px solid var(--pdt-border)'}}>
+                <th className="py-3 ps-4" style={{fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--pdt-text-secondary)'}}>Carta</th>
+                <th className="py-3 d-none d-lg-table-cell" style={{fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--pdt-text-secondary)'}}>Set</th>
+                <th className="py-3" style={{fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--pdt-text-secondary)'}}>Cert #</th>
+                <th className="py-3" style={{fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--pdt-text-secondary)'}}>Grado</th>
+                <th className="py-3" style={{fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--pdt-text-secondary)'}}>Estado</th>
+                <th className="py-3 pe-4 text-end" style={{fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--pdt-text-secondary)'}}></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {filteredCards.map((card) => {
+                const orderInfo = (card as any).orderInfo
+                return (
+                  <tr key={card.certificationNumber} style={{cursor: 'pointer', transition: 'background 0.1s ease'}}>
+                    <td className="ps-4 py-3">
+                      <Link href={`/admin/cards/${card.certificationNumber}`} className="text-decoration-none">
+                        <div className="fw-semibold text-truncate" style={{maxWidth: '220px', color: 'var(--pdt-text)'}}>
+                          {card.name}
+                        </div>
+                        <span style={{fontSize: '0.75rem', color: 'var(--pdt-text-secondary)'}}>
+                          {card.rarity} {card.tcg ? `\u00B7 ${card.tcg}` : ''}
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="d-none d-lg-table-cell">
+                      <span style={{fontSize: '0.875rem', color: 'var(--pdt-text)'}}>{card.set}</span>
+                      <div style={{fontSize: '0.75rem', color: 'var(--pdt-text-secondary)', fontFamily: 'monospace'}}>{card.number}</div>
+                    </td>
+                    <td>
+                      <code style={{
+                        fontSize: '0.8125rem',
+                        fontWeight: 600,
+                        color: 'var(--pdt-primary)',
+                        background: 'rgba(37,99,235,0.06)',
+                        padding: '4px 8px',
+                        borderRadius: '6px'
+                      }}>
+                        #{card.certificationNumber}
+                      </code>
+                    </td>
+                    <td>
+                      <div className="d-flex align-items-center gap-2">
+                        <div style={{
+                          width: '32px', height: '6px',
+                          borderRadius: '3px',
+                          background: '#E2E8F0',
+                          overflow: 'hidden',
+                          flexShrink: 0
+                        }}>
+                          <div style={{
+                            width: `${(card.finalGrade / 10) * 100}%`,
+                            height: '100%',
+                            borderRadius: '3px',
+                            background: card.finalGrade >= 9 ? 'var(--pdt-success)' :
+                                       card.finalGrade >= 7 ? 'var(--pdt-warning)' :
+                                       'var(--pdt-danger)',
+                            transition: 'width 0.3s ease'
+                          }} />
+                        </div>
+                        <span style={{
+                          fontSize: '0.875rem',
+                          fontWeight: 600,
+                          fontVariantNumeric: 'tabular-nums',
+                          color: card.finalGrade >= 9 ? 'var(--pdt-success)' :
+                                 card.finalGrade >= 7 ? 'var(--pdt-warning)' :
+                                 'var(--pdt-danger)'
+                        }}>
+                          {card.finalGrade}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      {orderInfo ? (
+                        <StatusBadge status={orderInfo.status} size="sm" />
+                      ) : (
+                        <span className="badge" style={{ background: '#F1F5F9', color: '#94A3B8', fontWeight: 500, fontSize: '0.75rem' }}>
+                          Sin asignar
+                        </span>
+                      )}
+                    </td>
+                    <td className="pe-4 text-end">
+                      <div className="d-flex gap-1 justify-content-end">
+                        <Link
+                          href={`/admin/cards/${card.certificationNumber}/edit`}
+                          className="btn btn-sm d-inline-flex align-items-center justify-content-center"
+                          style={{width: '36px', height: '36px', padding: 0, color: 'var(--pdt-text-secondary)', border: '1px solid var(--pdt-border)', borderRadius: '8px', transition: 'all 0.15s ease'}}
+                          title="Editar"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Pencil size={14} />
+                        </Link>
+                        <button
+                          onClick={(e) => handleDelete(e, card.certificationNumber)}
+                          className="btn btn-sm d-inline-flex align-items-center justify-content-center"
+                          style={{width: '36px', height: '36px', padding: 0, color: 'var(--pdt-danger)', border: '1px solid #FECACA', borderRadius: '8px', transition: 'all 0.15s ease'}}
+                          title="Eliminar"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
 
         {/* Empty State */}
         {filteredCards.length === 0 && (
-          <div className="text-center py-5">
-            <svg width="48" height="48" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="mx-auto text-muted mb-3">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <h5>No se encontraron cartas</h5>
-            <p className="text-muted">
-              {searchTerm ? 'Intenta con otros términos de búsqueda' : 'Comienza creando tu primera carta'}
+          <div className="text-center py-5 px-4">
+            <div style={{
+              width: '64px', height: '64px',
+              borderRadius: '16px',
+              background: 'var(--pdt-surface)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '16px'
+            }}>
+              <FileText size={28} style={{color: 'var(--pdt-text-secondary)'}} />
+            </div>
+            <h5 className="fw-semibold mb-2" style={{color: 'var(--pdt-text)'}}>
+              {searchTerm || statusFilter !== 'all' ? 'Sin resultados' : 'Aun no hay cartas'}
+            </h5>
+            <p className="mb-0" style={{color: 'var(--pdt-text-secondary)', maxWidth: '360px', margin: '0 auto'}}>
+              {searchTerm
+                ? 'Intenta con otros terminos o cambia el filtro de estado.'
+                : statusFilter !== 'all'
+                ? 'No hay cartas con este estado. Prueba otro filtro.'
+                : 'Registra tu primera carta para comenzar a administrar tu inventario.'}
             </p>
-            {!searchTerm && (
+            {!searchTerm && statusFilter === 'all' && (
               <Link href="/admin/cards/new" className="btn btn-gradient mt-3">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                </svg>
+                <Plus size={16} className="me-1" />
                 Nueva Carta
               </Link>
             )}
@@ -310,56 +346,52 @@ export default function AdminDashboard() {
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
-          <div className="text-muted small">
-            Mostrando {((currentPage - 1) * cardsPerPage) + 1} a {Math.min(currentPage * cardsPerPage, totalCards)} de {totalCards} cartas
+        <div className="d-flex justify-content-between align-items-center mt-4 pt-3">
+          <span className="text-muted" style={{fontSize: '0.8125rem'}}>
+            {((currentPage - 1) * cardsPerPage) + 1}–{Math.min(currentPage * cardsPerPage, totalCards)} de {totalCards}
+          </span>
+          <div className="d-flex gap-1">
+            <button
+              className="btn btn-sm btn-outline-secondary d-flex align-items-center"
+              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+              disabled={currentPage === 1}
+              style={{minWidth: '36px', minHeight: '36px', borderRadius: '8px'}}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            {[...Array(Math.min(totalPages, 5))].map((_, index) => {
+              let pageNumber: number
+              if (totalPages <= 5) {
+                pageNumber = index + 1
+              } else if (currentPage <= 3) {
+                pageNumber = index + 1
+              } else if (currentPage >= totalPages - 2) {
+                pageNumber = totalPages - 4 + index
+              } else {
+                pageNumber = currentPage - 2 + index
+              }
+              if (pageNumber > totalPages || pageNumber < 1) return null
+
+              return (
+                <button
+                  key={pageNumber}
+                  className={`btn btn-sm ${currentPage === pageNumber ? 'btn-primary' : 'btn-outline-secondary'}`}
+                  onClick={() => setCurrentPage(pageNumber)}
+                  style={{minWidth: '36px', minHeight: '36px', borderRadius: '8px', fontWeight: 500, fontVariantNumeric: 'tabular-nums'}}
+                >
+                  {pageNumber}
+                </button>
+              )
+            })}
+            <button
+              className="btn btn-sm btn-outline-secondary d-flex align-items-center"
+              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+              disabled={currentPage === totalPages}
+              style={{minWidth: '36px', minHeight: '36px', borderRadius: '8px'}}
+            >
+              <ChevronRight size={16} />
+            </button>
           </div>
-          
-          <nav>
-            <ul className="pagination pagination-sm mb-0">
-              <li className={`page-item ${currentPage === 1 ? 'disabled' : ''}`}>
-                <button
-                  className="page-link"
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                >
-                  <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                  </svg>
-                  Anterior
-                </button>
-              </li>
-              
-              {[...Array(Math.min(totalPages, 3))].map((_, index) => {
-                let pageNumber = currentPage <= 2 ? index + 1 : currentPage - 1 + index;
-                if (pageNumber > totalPages) return null;
-                
-                return (
-                  <li key={pageNumber} className={`page-item ${currentPage === pageNumber ? 'active' : ''}`}>
-                    <button
-                      className="page-link"
-                      onClick={() => setCurrentPage(pageNumber)}
-                    >
-                      {pageNumber}
-                    </button>
-                  </li>
-                );
-              })}
-              
-              <li className={`page-item ${currentPage === totalPages ? 'disabled' : ''}`}>
-                <button
-                  className="page-link"
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                  disabled={currentPage === totalPages}
-                >
-                  Siguiente
-                  <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="ms-1">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-              </li>
-            </ul>
-          </nav>
         </div>
       )}
     </div>

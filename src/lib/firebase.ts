@@ -45,4 +45,5 @@ export const COLLECTIONS = {
   CUSTOMERS: 'customers',
   COUNTERS: 'counters',
   USERS: 'users',
+  INVITATION_CODES: 'invitation_codes',
 } as const

@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { Pencil } from 'lucide-react'
+import { showSuccess, showError } from '@/lib/toast'
 import CustomerForm from '@/components/CustomerForm'
 import { Customer, UpdateCustomerRequest } from '@/types/customer'
 
@@ -36,12 +38,12 @@ export default function EditCustomerPage({ params }: PageProps) {
         const customerData = await response.json()
         setCustomer(customerData.data.customer)
       } else {
-        alert('Cliente no encontrado')
+        showError('Cliente no encontrado')
         router.push('/admin/customers')
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al cargar el cliente')
+      showError('Error al cargar el cliente')
       router.push('/admin/customers')
     } finally {
       setLoading(false)
@@ -66,15 +68,15 @@ export default function EditCustomerPage({ params }: PageProps) {
       })
 
       if (response.ok) {
-        alert('Cliente actualizado exitosamente')
+        showSuccess('Cliente actualizado exitosamente')
         router.push('/admin/customers')
       } else {
         const error = await response.json()
-        alert('Error al actualizar el cliente: ' + error.error)
+        showError('Error al actualizar el cliente: ' + error.error)
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al actualizar el cliente')
+      showError('Error al actualizar el cliente')
     }
   }
 
@@ -104,9 +106,7 @@ export default function EditCustomerPage({ params }: PageProps) {
       <div className="mb-4">
         <div className="d-flex align-items-center mb-3">
           <div className="gradient-bg text-white rounded p-2 me-3">
-            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
+            <Pencil size={20} />
           </div>
           <div>
             <h1 className="h3 mb-0 fw-bold">

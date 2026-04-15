@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
+import { Plus, Search, X } from 'lucide-react'
+import { showError } from '@/lib/toast'
 import { Store } from '@/types/store'
 
 export default function AdminStores() {
@@ -52,11 +54,11 @@ export default function AdminStores() {
       if (response.ok) {
         fetchStores()
       } else {
-        alert('Error al eliminar la tienda')
+        showError('Error al eliminar la tienda')
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al eliminar la tienda')
+      showError('Error al eliminar la tienda')
     }
   }
 
@@ -103,9 +105,7 @@ export default function AdminStores() {
           
           <div className="d-flex gap-2">
             <Link href="/admin/stores/new" className="btn btn-gradient btn-sm">
-              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
+              <Plus size={16} className="me-1" />
               Nueva Tienda
             </Link>
           </div>
@@ -116,9 +116,7 @@ export default function AdminStores() {
       <div className="mb-4">
         <div className="position-relative">
           <div className="position-absolute top-50 start-0 translate-middle-y ms-3">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="text-muted">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
+            <Search size={16} className="text-muted" />
           </div>
           <input
             type="text"
@@ -135,9 +133,7 @@ export default function AdminStores() {
               title="Limpiar búsqueda"
               aria-label="Limpiar búsqueda"
             >
-              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <X size={16} />
             </button>
           )}
         </div>

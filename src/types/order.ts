@@ -9,6 +9,21 @@ export type OrderStatus =
   | 'delivered'     // Entregado al cliente
 export type ProductType = 'grading' | 'mysterypack'
 
+export type TCGType = 'pokemon' | 'onepiece' | 'magic' | 'dragonball' | 'kodem' | 'yugioh' | 'other'
+
+// Carta de entrada - info básica que envía la tienda al crear la orden
+export interface OrderCardEntry {
+  name: string
+  tcg: TCGType
+  set?: string
+  number?: string
+  rarity?: string
+  year?: string
+  apiImageUrl?: string  // Imagen de la API TCG
+  notes?: string
+  corroborationPhotos: string[]  // URLs de fotos subidas a Cloudinary
+}
+
 export interface OrderItem {
   productType: ProductType
   quantity: number
@@ -31,10 +46,12 @@ export interface Order {
   uuid: string              // UUID único para mostrar al usuario
   customerId?: string       // Referencia a Customer entity
   customerName: string      // Cacheado para evitar joins
+  customerEmail?: string    // Email del cliente cacheado
   storeId?: string          // Referencia a Store entity (opcional para clientes directos)
   storeName?: string        // Cacheado para evitar joins
   items: OrderItem[]        // Array de productos con cantidades
-  cardIds?: string[]        // Array de IDs de cartas asociadas a esta orden
+  cardEntries: OrderCardEntry[]  // Cartas de entrada (info básica + fotos de corroboración)
+  cardIds?: string[]        // Array de IDs de cartas gradeadas (se llenan después por el gradeador)
   status: OrderStatus
   total: number            // Calculado automáticamente
   createdAt: string
@@ -47,14 +64,26 @@ export interface Order {
 export interface CreateOrderRequest {
   customerId?: string       // Referencia opcional a Customer
   customerName: string      // Requerido siempre
+  customerEmail?: string    // Email del cliente
   storeId?: string          // Opcional para clientes directos
   items: OrderItem[]        // Productos a incluir
-  cardIds?: string[]        // Array opcional de IDs de cartas a asignar
+  cardEntries?: OrderCardEntry[]  // Cartas de entrada con info básica + fotos
+  cardIds?: string[]        // Array opcional de IDs de cartas a asignar (legacy)
 }
+
+const OrderCardEntrySchema = z.object({
+  name: z.string().min(1, 'El nombre de la carta es requerido'),
+  tcg: z.enum(['pokemon', 'onepiece', 'magic', 'dragonball', 'kodem', 'yugioh', 'other']),
+  set: z.string().optional(),
+  number: z.string().optional(),
+  notes: z.string().optional(),
+  corroborationPhotos: z.array(z.string().url('URL de foto inválida')).default([])
+})
 
 export const CreateOrderSchema = z.object({
   customerId: z.string().optional(),
   customerName: z.string().min(1, 'El nombre del cliente es requerido'),
+  customerEmail: z.string().email('Email inválido').optional(),
   storeId: z.string().optional(),
   items: z.array(z.object({
     productType: z.enum(['grading', 'mysterypack']),
@@ -62,6 +91,7 @@ export const CreateOrderSchema = z.object({
     unitPrice: z.number().min(0, 'El precio unitario debe ser mayor o igual a 0'),
     subtotal: z.number().min(0, 'El subtotal debe ser mayor o igual a 0')
   })).min(1, 'Debe haber al menos un producto'),
+  cardEntries: z.array(OrderCardEntrySchema).optional(),
   cardIds: z.array(z.string()).optional()
 })
 

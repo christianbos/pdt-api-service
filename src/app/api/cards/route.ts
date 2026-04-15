@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { CardService } from '@/lib/cardService'
+import { OrderService } from '@/lib/orderService'
 import { CreateCardSchema } from '@/lib/validations'
 import { validateApiKey } from '@/lib/auth'
 
@@ -32,10 +33,23 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    // Enrich cards with order info (status derived from order)
+    const cardDocumentIds = filteredCards.map(card => card.documentId).filter(Boolean)
+    let cardsWithOrderInfo = filteredCards
+    try {
+      const orderMap = await OrderService.getOrdersForCardIds(cardDocumentIds)
+      cardsWithOrderInfo = filteredCards.map(card => ({
+        ...card,
+        orderInfo: orderMap.get(card.documentId) || null,
+      }))
+    } catch (error) {
+      console.error('Error enriching cards with order info:', error)
+    }
+
     return NextResponse.json({
       success: true,
       data: {
-        cards: filteredCards,
+        cards: cardsWithOrderInfo,
         total: search ? filteredCards.length : result.total
       },
       meta: {

@@ -6,6 +6,8 @@ import CardForm from '@/components/CardForm'
 import { Card, CreateCardRequest } from '@/types/card'
 import { CardImageGallery } from '@/components/admin/CardImageGallery'
 import { BatchImageUploader } from '@/components/admin/BatchImageUploader'
+import { showSuccess, showError } from '@/lib/toast'
+import { Pencil, FileText, Image } from 'lucide-react'
 
 interface PageProps {
   params: Promise<{ certificationNumber: string }>
@@ -38,12 +40,12 @@ export default function EditCardPage({ params }: PageProps) {
         const cardData = await response.json()
         setCard(cardData)
       } else {
-        alert('Carta no encontrada')
+        showError('Carta no encontrada')
         router.push('/admin')
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al cargar la carta')
+      showError('Error al cargar la carta')
       router.push('/admin')
     } finally {
       setLoading(false)
@@ -68,15 +70,15 @@ export default function EditCardPage({ params }: PageProps) {
       })
 
       if (response.ok) {
-        alert('Carta actualizada exitosamente')
+        showSuccess('Carta actualizada exitosamente')
         router.push('/admin')
       } else {
         const error = await response.json()
-        alert('Error al actualizar la carta: ' + error.error)
+        showError('Error al actualizar la carta: ' + error.error)
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al actualizar la carta')
+      showError('Error al actualizar la carta')
     }
   }
 
@@ -106,9 +108,7 @@ export default function EditCardPage({ params }: PageProps) {
       <div className="mb-4">
         <div className="d-flex align-items-center mb-3">
           <div className="gradient-bg text-white rounded p-2 me-3">
-            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
+            <Pencil size={20} />
           </div>
           <div>
             <h1 className="h3 mb-0 fw-bold">
@@ -129,9 +129,7 @@ export default function EditCardPage({ params }: PageProps) {
             className={`nav-link ${activeTab === 'info' ? 'active' : ''}`}
             onClick={() => setActiveTab('info')}
           >
-            <svg width="16" height="16" className="me-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
+            <FileText size={16} className="me-1" />
             Información de la Carta
           </button>
         </li>
@@ -141,9 +139,7 @@ export default function EditCardPage({ params }: PageProps) {
             className={`nav-link ${activeTab === 'images' ? 'active' : ''}`}
             onClick={() => setActiveTab('images')}
           >
-            <svg width="16" height="16" className="me-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
+            <Image size={16} className="me-1" />
             Gestión de Imágenes
           </button>
         </li>

@@ -14,7 +14,7 @@ export interface Customer {
 
 export interface CreateCustomerRequest {
   name: string
-  phone: string
+  phone?: string
   email?: string
 }
 
@@ -26,14 +26,14 @@ export interface UpdateCustomerRequest {
 
 export const CreateCustomerSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido').max(100, 'El nombre no puede exceder 100 caracteres'),
-  phone: z.string().min(1, 'El teléfono es requerido').max(20, 'El teléfono no puede exceder 20 caracteres'),
+  phone: z.string().max(20, 'El teléfono no puede exceder 20 caracteres').optional(),
   email: z.string().email('Email inválido').optional()
 })
 
 export const UpdateCustomerSchema = z.object({
-  name: z.string().min(1, 'El nombre es requerido').max(100, 'El nombre no puede exceder 100 caracteres'),
-  phone: z.string().min(1, 'El teléfono es requerido').max(20, 'El teléfono no puede exceder 20 caracteres'),
-  email: z.string().optional()
+  name: z.string().min(1, 'El nombre es requerido').max(100, 'El nombre no puede exceder 100 caracteres').optional(),
+  phone: z.string().max(20, 'El teléfono no puede exceder 20 caracteres').optional(),
+  email: z.string().email('Email inválido').optional()
 })
 
 export const CustomerSearchSchema = z.object({

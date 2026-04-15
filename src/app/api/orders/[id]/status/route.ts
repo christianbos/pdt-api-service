@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { OrderService } from '@/lib/orderService'
+import { CustomerService } from '@/lib/customerService'
 import { validateApiKey } from '@/lib/auth'
 import { z } from 'zod'
 import { OrderStatus, getValidNextStatuses, ORDER_STATUS_METADATA } from '@/types/order'
+import { sendOrderStatusChangeEmail } from '@/lib/emailService'
 
 const UpdateStatusSchema = z.object({
   status: z.enum(['pending', 'received', 'processing', 'completed', 'shipped', 'delivered']),
@@ -44,7 +46,28 @@ export async function PUT(
       status: validatedData.status,
       performedBy: validatedData.performedBy
     })
-    
+
+    // Enviar email de notificacion al cliente (fire-and-forget)
+    if (currentOrder.customerId) {
+      CustomerService.getCustomerById(currentOrder.customerId).then(async (customer) => {
+        if (customer?.email) {
+          const cards = await OrderService.getOrderCards(id)
+          const certNumbers = cards
+            .map((c: any) => c.certificationNumber)
+            .filter(Boolean)
+
+          sendOrderStatusChangeEmail({
+            customerName: customer.name,
+            customerEmail: customer.email,
+            orderUuid: currentOrder.uuid,
+            certificationNumbers: certNumbers,
+            oldStatus: currentOrder.status,
+            newStatus: validatedData.status,
+          }).catch(err => console.error('[StatusRoute] Email send failed:', err))
+        }
+      }).catch(err => console.error('[StatusRoute] Customer lookup failed:', err))
+    }
+
     return NextResponse.json({
       success: true,
       data: {

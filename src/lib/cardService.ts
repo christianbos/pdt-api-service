@@ -1,6 +1,6 @@
 import { db, COLLECTIONS, cleanupFirebaseConnection } from './firebase'
-import { Card, CreateCardRequest, CardImages, ImageType, ImageMetadata } from '@/types/card'
-import { DocumentReference } from 'firebase-admin/firestore'
+import { Card, CreateCardRequest, CardImages, ImageType, ImageMetadata, Surface, Edges, Corners, Centering } from '@/types/card'
+import { DocumentReference, FieldValue } from 'firebase-admin/firestore'
 
 export class CardService {
   static async createCard(cardData: CreateCardRequest): Promise<Card> {
@@ -82,6 +82,128 @@ export class CardService {
     } finally {
       cleanupFirebaseConnection()
     }
+  }
+
+  // Auto-increment certification number using Firestore counter
+  static async getNextCertificationNumber(): Promise<number> {
+    const counterRef = db.collection(COLLECTIONS.COUNTERS).doc('certificationNumber')
+
+    const result = await db.runTransaction(async (transaction) => {
+      const counterDoc = await transaction.get(counterRef)
+
+      if (!counterDoc.exists) {
+        // Initialize counter - find the current max from existing cards
+        const snapshot = await db.collection(COLLECTIONS.CARDS)
+          .orderBy('certificationNumber', 'desc')
+          .limit(1)
+          .get()
+
+        const currentMax = snapshot.empty ? 1000 : (snapshot.docs[0].data().certificationNumber || 1000)
+        const next = currentMax + 1
+
+        transaction.set(counterRef, { value: next })
+        return next
+      }
+
+      const next = (counterDoc.data()!.value || 1000) + 1
+      transaction.update(counterRef, { value: next })
+      return next
+    })
+
+    return result
+  }
+
+  // Default empty grading structures for new cards (pending grading)
+  private static defaultSurface(): Surface {
+    return {
+      finalScore: 0, bent: 0, bentWeight: null,
+      front: { color: 0, scratches: 0, colorWeight: 0.3, scratchesWeight: 0.7, totalWeight: 0.45 },
+      back: { color: 0, scratches: 0, colorWeight: 0.3, scratchesWeight: 0.7, totalWeight: 0.45 },
+    }
+  }
+
+  private static defaultEdges(): Edges {
+    return {
+      finalScore: 0, frontWeight: 0.6, backWeight: 0.4,
+      front: { left: 0, top: 0, right: 0, bottom: 0 },
+      back: { left: 0, top: 0, right: 0, bottom: 0 },
+    }
+  }
+
+  private static defaultCorners(): Corners {
+    return {
+      finalScore: 0, frontWeight: 0.6, backWeight: 0.4,
+      front: { topLeft: 0, topRight: 0, bottomLeft: 0, bottomRight: 0 },
+      back: { topLeft: 0, topRight: 0, bottomLeft: 0, bottomRight: 0 },
+    }
+  }
+
+  private static defaultCentering(): Centering {
+    return {
+      frontScore: 0, backScore: 0, finalScore: 0,
+      front: { left: 0, top: 0, right: 0, bottom: 0 },
+      back: { left: 0, top: 0, right: 0, bottom: 0 },
+    }
+  }
+
+  // Create cards from order card entries (basic info, grading pending)
+  static async createCardsFromEntries(cardEntries: {
+    name: string
+    tcg?: string
+    set?: string
+    number?: string
+    rarity?: string
+    year?: string
+    apiImageUrl?: string
+    notes?: string
+    corroborationPhotos?: string[]
+  }[]): Promise<string[]> {
+    const cardIds: string[] = []
+
+    for (const entry of cardEntries) {
+      const certNumber = await this.getNextCertificationNumber()
+
+      const cardData: CreateCardRequest = {
+        name: entry.name,
+        set: entry.set || 'N/A',
+        number: entry.number || 'N/A',
+        year: entry.year || new Date().getFullYear().toString(),
+        rarity: entry.rarity || 'N/A',
+        finalGrade: 0,
+        certificationNumber: certNumber,
+        version: 1,
+        has3DScan: false,
+        tcg: entry.tcg,
+        notes: entry.notes || null,
+        surface: this.defaultSurface(),
+        edges: this.defaultEdges(),
+        corners: this.defaultCorners(),
+        centering: this.defaultCentering(),
+      }
+
+      // Bypass the Zod validation in createCard - use direct Firestore write
+      // because createCard goes through the full schema which requires non-empty strings
+      const collection = db.collection(COLLECTIONS.CARDS)
+
+      const exists = await this.getCardByCertificationNumber(certNumber)
+      if (exists) {
+        continue // Skip if cert number collision (shouldn't happen with atomic counter)
+      }
+
+      const docRef = await collection.add({
+        ...cardData,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        publishedAt: null,
+        locale: null,
+        documentId: '',
+      })
+
+      await docRef.update({ documentId: docRef.id })
+      cardIds.push(docRef.id)
+    }
+
+    return cardIds
   }
 
   // Las cartas ahora se obtienen a través de las órdenes

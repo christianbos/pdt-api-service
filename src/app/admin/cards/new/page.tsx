@@ -1,8 +1,10 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import CardForm from '@/components/CardForm'
+import QuickCardForm from '@/components/QuickCardForm'
 import { CreateCardRequest } from '@/types/card'
+import { Plus } from 'lucide-react'
+import { showSuccess, showError } from '@/lib/toast'
 
 export default function NewCardPage() {
   const router = useRouter()
@@ -18,9 +20,11 @@ export default function NewCardPage() {
     })
 
     if (response.ok) {
-      router.push('/admin')
+      showSuccess('Carta creada exitosamente')
+      router.push(`/admin/cards/${data.certificationNumber}/edit`)
     } else {
-      throw new Error('Error al crear la carta')
+      const errorData = await response.json().catch(() => null)
+      throw new Error(errorData?.error || 'Error al crear la carta')
     }
   }
 
@@ -29,21 +33,16 @@ export default function NewCardPage() {
       <div className="mb-4">
         <div className="d-flex align-items-center mb-3">
           <div className="gradient-bg text-white rounded p-2 me-3">
-            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
+            <Plus size={20} />
           </div>
           <div>
             <h1 className="h3 mb-0 fw-bold">Nueva Carta</h1>
-            <small className="text-muted">Completa la información para crear una nueva carta en el sistema</small>
+            <small className="text-muted">Registra una nueva carta con los datos basicos. Puedes completar los detalles de gradeo despues.</small>
           </div>
         </div>
       </div>
 
-      <CardForm
-        onSubmit={handleSubmit}
-        submitLabel="Crear Carta"
-      />
+      <QuickCardForm onSubmit={handleSubmit} />
     </div>
   )
 }

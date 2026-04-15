@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import OrderForm from '@/components/OrderForm'
 import { Order, UpdateOrderRequest } from '@/types/order'
+import { showSuccess, showError } from '@/lib/toast'
+import { Pencil } from 'lucide-react'
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -36,12 +38,12 @@ export default function EditOrderPage({ params }: PageProps) {
         const orderData = await response.json()
         setOrder(orderData.data.order)
       } else {
-        alert('Orden no encontrada')
+        showError('Orden no encontrada')
         router.push('/admin/orders')
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al cargar la orden')
+      showError('Error al cargar la orden')
       router.push('/admin/orders')
     } finally {
       setLoading(false)
@@ -66,15 +68,15 @@ export default function EditOrderPage({ params }: PageProps) {
       })
 
       if (response.ok) {
-        alert('Orden actualizada exitosamente')
+        showSuccess('Orden actualizada exitosamente')
         router.push('/admin/orders')
       } else {
         const error = await response.json()
-        alert('Error al actualizar la orden: ' + error.error)
+        showError('Error al actualizar la orden: ' + error.error)
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al actualizar la orden')
+      showError('Error al actualizar la orden')
     }
   }
 
@@ -104,9 +106,7 @@ export default function EditOrderPage({ params }: PageProps) {
       <div className="mb-4">
         <div className="d-flex align-items-center mb-3">
           <div className="gradient-bg text-white rounded p-2 me-3">
-            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
+            <Pencil size={20} />
           </div>
           <div>
             <h1 className="h3 mb-0 fw-bold">

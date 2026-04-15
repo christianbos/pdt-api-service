@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { Upload, Download, CheckCircle, AlertTriangle, ArrowLeft, RefreshCw, FileText } from 'lucide-react'
+import { showSuccess, showError } from '@/lib/toast'
 
 export default function ImportPage() {
   const [file, setFile] = useState<File | null>(null)
@@ -34,7 +36,7 @@ export default function ImportPage() {
 
   const handleImport = async () => {
     if (!file) {
-      alert('Por favor selecciona un archivo Excel')
+      showError('Por favor selecciona un archivo Excel')
       return
     }
 
@@ -57,13 +59,13 @@ export default function ImportPage() {
       setResults(data)
 
       if (response.ok) {
-        alert(`Importación completada: ${data.results.success}/${data.results.total} cartas importadas`)
+        showSuccess(`Importación completada: ${data.results.success}/${data.results.total} cartas importadas`)
       } else {
-        alert('Error en la importación: ' + data.error)
+        showError('Error en la importación: ' + data.error)
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al importar el archivo')
+      showError('Error al importar el archivo')
     } finally {
       setLoading(false)
     }
@@ -75,9 +77,7 @@ export default function ImportPage() {
       <div className="mb-4">
         <div className="d-flex align-items-center mb-3">
           <div className="gradient-bg text-white rounded p-2 me-3">
-            <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-            </svg>
+            <Upload size={24} />
           </div>
           <div>
             <h1 className="h2 mb-0 fw-bold">Importar Cartas</h1>
@@ -106,9 +106,7 @@ export default function ImportPage() {
                     onClick={handleDownloadTemplate}
                     className="btn btn-primary"
                   >
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-2">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
+                    <Download size={16} className="me-2" />
                     Descargar Plantilla
                   </button>
                 </div>
@@ -135,9 +133,7 @@ export default function ImportPage() {
                   
                   <div className="border border-2 border-dashed border-secondary rounded p-4">
                     <div className="text-center">
-                      <svg width="48" height="48" className="mx-auto text-muted mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 12l3 3m0 0l3-3m0 0V9a2 2 0 012-2h.01" />
-                      </svg>
+                      <Upload size={48} className="mx-auto text-muted mb-3" />
                       <div>
                         <label htmlFor="file-upload" className="btn btn-outline-primary">
                           Seleccionar archivo Excel
@@ -160,9 +156,7 @@ export default function ImportPage() {
                   {file && (
                     <div className="mt-3 p-3 bg-success bg-opacity-10 border border-success border-opacity-25 rounded">
                       <div className="d-flex align-items-center">
-                        <svg width="20" height="20" className="text-success me-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
+                        <CheckCircle size={20} className="text-success me-2" />
                         <span className="small fw-medium text-success">
                           Archivo seleccionado: {file.name}
                         </span>
@@ -203,9 +197,7 @@ export default function ImportPage() {
                       </>
                     ) : (
                       <>
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-2">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                        </svg>
+                        <FileText size={16} className="me-2" />
                         Importar Cartas
                       </>
                     )}
@@ -223,9 +215,7 @@ export default function ImportPage() {
               <div className="card-header">
                 <div className="d-flex align-items-center">
                   <div className="badge bg-success rounded-circle d-flex align-items-center justify-content-center me-3" style={{width: '32px', height: '32px'}}>
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
+                    <CheckCircle size={16} />
                   </div>
                   <h5 className="card-title mb-0">Resultados de la Importación</h5>
                 </div>
@@ -264,9 +254,7 @@ export default function ImportPage() {
                 {results.results.errors.length > 0 && (
                   <div className="mt-4">
                     <h6 className="text-danger d-flex align-items-center mb-3">
-                      <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-2">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 15.5c-.77.833.192 2.5 1.732 2.5z" />
-                      </svg>
+                      <AlertTriangle size={20} className="me-2" />
                       Errores Encontrados ({results.results.errors.length})
                     </h6>
                     <div className="alert alert-danger" style={{maxHeight: '300px', overflowY: 'auto'}}>
@@ -286,9 +274,7 @@ export default function ImportPage() {
                 {/* Actions */}
                 <div className="d-flex justify-content-between mt-4 pt-3 border-top">
                   <a href="/admin" className="btn btn-outline-secondary">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-2">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                    </svg>
+                    <ArrowLeft size={16} className="me-2" />
                     Volver al Dashboard
                   </a>
                   
@@ -299,9 +285,7 @@ export default function ImportPage() {
                     }}
                     className="btn btn-primary"
                   >
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-2">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
+                    <RefreshCw size={16} className="me-2" />
                     Nueva Importación
                   </button>
                 </div>

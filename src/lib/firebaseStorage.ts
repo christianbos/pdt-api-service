@@ -298,4 +298,53 @@ export class FirebaseStorageService {
     const ext = originalName ? originalName.split('.').pop() : 'webp'
     return `${imageType}_${timestamp}_${random}.${ext}`
   }
+
+  /**
+   * Subir foto de corroboración para una orden
+   */
+  static async uploadCorroborationPhoto(
+    buffer: Buffer,
+    storeId: string,
+    originalFileName?: string
+  ): Promise<FirebaseUploadResponse> {
+    try {
+      const timestamp = Date.now()
+      const random = Math.random().toString(36).substring(2, 8)
+      const ext = originalFileName?.split('.').pop() || 'jpg'
+      const filePath = `orders/corroboration/${storeId}/${timestamp}_${random}.${ext}`
+
+      const file = this.bucket.file(filePath)
+      const contentType = this.getContentType(originalFileName) || 'image/jpeg'
+      const downloadToken = uuidv4()
+
+      const metadata = {
+        metadata: {
+          firebaseStorageDownloadTokens: downloadToken,
+          originalName: originalFileName || `corroboration.${ext}`,
+          storeId,
+          uploadedAt: new Date().toISOString()
+        },
+        contentType,
+        cacheControl: 'public, max-age=31536000',
+      }
+
+      await file.save(buffer, {
+        metadata,
+        resumable: false,
+        validation: 'crc32c'
+      })
+
+      const publicUrl = this.getPublicUrl(filePath, downloadToken)
+
+      return {
+        publicUrl,
+        fileName: filePath.split('/').pop() || '',
+        path: filePath,
+        size: buffer.length
+      }
+    } catch (error) {
+      console.error('Error uploading corroboration photo:', error)
+      throw new Error(`Failed to upload corroboration photo: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
+  }
 }

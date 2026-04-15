@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { showError } from '@/lib/toast'
 import { Store } from '@/types/store'
 
 interface PageProps {
@@ -35,12 +36,12 @@ export default function StoreDetailPage({ params }: PageProps) {
         const storeData = await response.json()
         setStore(storeData.data.store)
       } else {
-        alert('Tienda no encontrada')
+        showError('Tienda no encontrada')
         router.push('/admin/stores')
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al cargar la tienda')
+      showError('Error al cargar la tienda')
       router.push('/admin/stores')
     } finally {
       setLoading(false)

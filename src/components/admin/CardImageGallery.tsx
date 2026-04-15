@@ -3,6 +3,8 @@
 import { CardImages } from '@/types/card'
 import { generateThumbnailUrl, generateMediumUrl, generateFirebaseStorageUrl } from '@/lib/imageUtils'
 import { useState } from 'react'
+import { Image, Trash2 } from 'lucide-react'
+import { showError } from '@/lib/toast'
 
 interface CardImageGalleryProps {
   images?: CardImages
@@ -31,11 +33,11 @@ export function CardImageGallery({ images, certificationNumber, onImageDeleted }
       if (response.ok) {
         onImageDeleted?.()
       } else {
-        alert('Error al eliminar la imagen')
+        showError('Error al eliminar la imagen')
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al eliminar la imagen')
+      showError('Error al eliminar la imagen')
     } finally {
       setDeleting(null)
     }
@@ -46,9 +48,7 @@ export function CardImageGallery({ images, certificationNumber, onImageDeleted }
       <div className="card">
         <div className="card-header">
           <h5 className="mb-0">
-            <svg width="20" height="20" className="me-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
+            <Image size={20} className="me-2" />
             Card Images
           </h5>
         </div>
@@ -124,9 +124,7 @@ export function CardImageGallery({ images, certificationNumber, onImageDeleted }
       <div className="card">
         <div className="card-header d-flex justify-content-between align-items-center">
           <h5 className="mb-0">
-            <svg width="20" height="20" className="me-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
+            <Image size={20} className="me-2" />
             Card Images
           </h5>
           <span className="badge bg-secondary">
@@ -156,9 +154,7 @@ export function CardImageGallery({ images, certificationNumber, onImageDeleted }
                           <span className="visually-hidden">Eliminando...</span>
                         </div>
                       ) : (
-                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
+                        <Trash2 size={12} />
                       )}
                     </button>
                     <img

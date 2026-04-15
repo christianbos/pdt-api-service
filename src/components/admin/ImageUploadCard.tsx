@@ -3,6 +3,8 @@
 import { useRef, useState } from 'react'
 import { ImageType, ImageMetadata } from '@/types/card'
 import { generateThumbnailUrl } from '@/lib/imageUtils'
+import { Plus, Trash2 } from 'lucide-react'
+import { showError } from '@/lib/toast'
 
 interface ImageUploadCardProps {
   imageType: ImageType
@@ -46,12 +48,12 @@ export function ImageUploadCard({
 
   const handleFileSelect = (file: File) => {
     if (!file.type.startsWith('image/')) {
-      alert('Por favor selecciona un archivo de imagen')
+      showError('Por favor selecciona un archivo de imagen')
       return
     }
 
     if (file.size > 100 * 1024 * 1024) {
-      alert('El archivo no puede ser mayor a 100MB')
+      showError('El archivo no puede ser mayor a 100MB')
       return
     }
 
@@ -123,9 +125,7 @@ export function ImageUploadCard({
             </div>
           ) : (
             <div className="text-center">
-              <svg width="32" height="32" className="text-muted mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-              </svg>
+              <Plus size={32} className="text-muted mb-2" />
               <div className="small text-muted">
                 Click o arrastra imagen
               </div>
@@ -157,9 +157,7 @@ export function ImageUploadCard({
               }}
               disabled={uploading}
             >
-              <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
+              <Trash2 size={14} />
             </button>
           </div>
         )}

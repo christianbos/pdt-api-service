@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { showError } from '@/lib/toast'
 import { Customer } from '@/types/customer'
 import { Order } from '@/types/order'
 
@@ -56,12 +57,12 @@ export default function CustomerDetailPage({ params }: PageProps) {
         }
 
       } else {
-        alert('Cliente no encontrado')
+        showError('Cliente no encontrado')
         router.push('/admin/customers')
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al cargar el cliente y sus ordenes')
+      showError('Error al cargar el cliente y sus ordenes')
       router.push('/admin/customers')
     } finally {
       setLoading(false)

@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { Order, OrderStatus } from '@/types/order'
 import { StatusDropdown } from '@/components/admin/StatusDropdown'
+import { showError } from '@/lib/toast'
+import { Plus, Search, X, Eye, MapPin } from 'lucide-react'
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState<Order[]>([])
@@ -59,11 +61,11 @@ export default function AdminOrders() {
       if (response.ok) {
         fetchOrders()
       } else {
-        alert('Error al eliminar la orden')
+        showError('Error al eliminar la orden')
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al eliminar la orden')
+      showError('Error al eliminar la orden')
     }
   }
 
@@ -118,9 +120,7 @@ export default function AdminOrders() {
           
           <div className="d-flex gap-2">
             <Link href="/admin/orders/new" className="btn btn-gradient btn-sm">
-              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
+              <Plus size={16} className="me-1" />
               Nueva Orden
             </Link>
           </div>
@@ -131,9 +131,7 @@ export default function AdminOrders() {
       <div className="mb-4">
         <div className="position-relative">
           <div className="position-absolute top-50 start-0 translate-middle-y ms-3">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="text-muted">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
+            <Search size={16} className="text-muted" />
           </div>
           <input
             type="text"
@@ -148,9 +146,7 @@ export default function AdminOrders() {
               className="btn btn-link position-absolute top-50 end-0 translate-middle-y me-2 p-1 text-muted"
               style={{fontSize: '0.8rem'}}
             >
-              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <X size={16} />
             </button>
           )}
         </div>
@@ -215,10 +211,7 @@ export default function AdminOrders() {
                           className="btn btn-outline-secondary btn-sm"
                           title="Ver cartas asignadas"
                         >
-                          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                          </svg>
+                          <Eye size={14} />
                         </Link>
                       </>
                     ) : (
@@ -229,9 +222,7 @@ export default function AdminOrders() {
                           className="btn btn-outline-primary btn-sm"
                           title="Asignar cartas"
                         >
-                          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                          </svg>
+                          <Plus size={14} />
                         </Link>
                       </div>
                     )}
@@ -259,9 +250,7 @@ export default function AdminOrders() {
                       className="btn btn-outline-success"
                       title="Ver tracking público"
                     >
-                      <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                        <path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/>
-                      </svg>
+                      <MapPin size={14} />
                     </a>
                     <Link
                       href={`/admin/orders/${order.documentId}`}

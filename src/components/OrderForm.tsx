@@ -5,6 +5,7 @@ import { CreateOrderRequest, Order, OrderItem, ProductType, OrderStatus, UpdateO
 import { Store } from '@/types/store'
 import { Customer } from '@/types/customer'
 import { OrderPricingService } from '@/lib/orderPricing'
+import { showError } from '@/lib/toast'
 import { StatusDropdown } from './admin/StatusDropdown'
 
 interface OrderFormProps {
@@ -176,7 +177,7 @@ export default function OrderForm({ initialData, onSubmit, submitLabel, isEditin
       // Validar que el item se creó correctamente
       if (!orderItem || typeof orderItem.unitPrice !== 'number' || typeof orderItem.subtotal !== 'number') {
         console.error('Error creating order item:', orderItem)
-        alert('Error al agregar el producto. Por favor intenta de nuevo.')
+        showError('Error al agregar el producto. Por favor intenta de nuevo.')
         return
       }
       
@@ -186,7 +187,7 @@ export default function OrderForm({ initialData, onSubmit, submitLabel, isEditin
       })
     } catch (error) {
       console.error('Error adding product:', error)
-      alert('Error al agregar el producto. Por favor intenta de nuevo.')
+      showError('Error al agregar el producto. Por favor intenta de nuevo.')
     }
   }
 
@@ -245,7 +246,7 @@ export default function OrderForm({ initialData, onSubmit, submitLabel, isEditin
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (formData.items.length === 0) {
-      alert('Debes agregar al menos un producto')
+      showError('Debes agregar al menos un producto')
       return
     }
     
@@ -254,7 +255,7 @@ export default function OrderForm({ initialData, onSubmit, submitLabel, isEditin
       await onSubmit(formData)
     } catch (error) {
       console.error('Error submitting form:', error)
-      alert('Error al crear la orden')
+      showError('Error al crear la orden')
     } finally {
       setLoading(false)
     }

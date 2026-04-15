@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
+import { Plus, Search, X } from 'lucide-react'
+import { showError } from '@/lib/toast'
 import { Customer } from '@/types/customer'
 
 export default function AdminCustomers() {
@@ -58,11 +60,11 @@ export default function AdminCustomers() {
       if (response.ok) {
         fetchCustomers()
       } else {
-        alert('Error al eliminar el cliente')
+        showError('Error al eliminar el cliente')
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al eliminar el cliente')
+      showError('Error al eliminar el cliente')
     }
   }
 
@@ -105,9 +107,7 @@ export default function AdminCustomers() {
           
           <div className="d-flex gap-2">
             <Link href="/admin/customers/new" className="btn btn-gradient btn-sm">
-              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="me-1">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
+              <Plus size={20} className="me-1" />
               Nuevo Cliente
             </Link>
           </div>
@@ -118,9 +118,7 @@ export default function AdminCustomers() {
       <div className="mb-4">
         <div className="position-relative">
           <div className="position-absolute top-50 start-0 translate-middle-y ms-3">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="text-muted">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
+            <Search size={16} className="text-muted" />
           </div>
           <input
             type="text"
@@ -135,9 +133,7 @@ export default function AdminCustomers() {
               className="btn btn-link position-absolute top-50 end-0 translate-middle-y me-2 p-1 text-muted"
               style={{fontSize: '0.8rem'}}
             >
-              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <X size={16} />
             </button>
           )}
         </div>

@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react'
 import { ImageType } from '@/types/card'
+import { Upload, Plus, Check } from 'lucide-react'
 
 interface PendingImage {
   id: string
@@ -145,9 +146,7 @@ export function BatchImageUploader({ certificationNumber, onUploadComplete }: Ba
     <div className="card">
       <div className="card-header">
         <h5 className="mb-0">
-          <svg width="20" height="20" className="me-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-          </svg>
+          <Upload size={20} className="me-2" />
           Subir Imágenes
         </h5>
       </div>
@@ -163,9 +162,7 @@ export function BatchImageUploader({ certificationNumber, onUploadComplete }: Ba
           style={{ cursor: 'pointer' }}
           onClick={() => fileInputRef.current?.click()}
         >
-          <svg width="48" height="48" className="text-muted mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-          </svg>
+          <Plus size={48} className="text-muted mb-3" />
           <p className="mb-2">
             <strong>Arrastra archivos aquí o click para seleccionar</strong>
           </p>
@@ -209,9 +206,7 @@ export function BatchImageUploader({ certificationNumber, onUploadComplete }: Ba
                       </>
                     ) : (
                       <>
-                        <svg width="16" height="16" className="me-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                        </svg>
+                        <Upload size={16} className="me-1" />
                         Subir imagenes
                       </>
                     )}
@@ -242,9 +237,7 @@ export function BatchImageUploader({ certificationNumber, onUploadComplete }: Ba
                       {image.uploaded && (
                         <div className="position-absolute top-0 end-0 m-2">
                           <span className="badge bg-success">
-                            <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-                              <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
-                            </svg>
+                            <Check size={16} />
                           </span>
                         </div>
                       )}

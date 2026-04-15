@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { OrderStatus, ORDER_STATUS_METADATA } from '@/types/order'
+import { showError } from '@/lib/toast'
+import { ChevronDown } from 'lucide-react'
 import { StatusBadge } from './StatusBadge'
 
 interface StatusOption {
@@ -80,11 +82,11 @@ export function StatusDropdown({
         }
       } else {
         const errorData = await response.json()
-        alert(`Error al actualizar estado: ${errorData.error}`)
+        showError(`Error al actualizar estado: ${errorData.error}`)
       }
     } catch (error) {
       console.error('Error updating status:', error)
-      alert('Error al actualizar el estado')
+      showError('Error al actualizar el estado')
     } finally {
       setUpdating(false)
     }
@@ -110,9 +112,7 @@ export function StatusDropdown({
             <span className="visually-hidden">Loading...</span>
           </div>
         ) : (
-          <svg width="12" height="12" fill="currentColor" className="ms-1" viewBox="0 0 16 16">
-            <path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/>
-          </svg>
+          <ChevronDown size={12} className="ms-1" />
         )}
       </button>
       

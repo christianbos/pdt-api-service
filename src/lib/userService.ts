@@ -267,12 +267,15 @@ export class UserService {
 
         case 'store_owner':
           if (!userProfile.storeId) {
-            throw new Error('Store ID missing for store owner role user. Please contact administrator to assign a store.')
+            console.warn('⚠️ Store owner without storeId:', uid)
+            // Return user data without store - frontend can redirect to store setup
+            break
           }
           try {
             const store = await StoreService.getStoreById(userProfile.storeId)
             if (!store) {
-              throw new Error('Store profile not found for user')
+              console.warn('⚠️ Store not found for storeId:', userProfile.storeId)
+              break
             }
             response.store = {
               documentId: store.documentId,
@@ -289,12 +292,16 @@ export class UserService {
             }
           } catch (error: any) {
             console.error('Error fetching store data for user:', error)
-            throw new Error(`Error al obtener datos de la tienda: ${error.message}`)
+            // Don't throw - return user data without store so frontend can handle
           }
           break
 
         case 'admin':
           // Solo datos del user para admin
+          break
+
+        case 'store_pending':
+          // User registered as store but store not yet created - treat like admin (user data only)
           break
 
         default:

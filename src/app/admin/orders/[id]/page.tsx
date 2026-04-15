@@ -6,6 +6,8 @@ import { Order, OrderStatus } from '@/types/order'
 import { StatusBadge } from '@/components/admin/StatusBadge'
 import { StatusDropdown } from '@/components/admin/StatusDropdown'
 import Link from 'next/link'
+import { showError } from '@/lib/toast'
+import { MapPin, CheckCircle, MessageSquare } from 'lucide-react'
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -40,12 +42,12 @@ export default function OrderDetailPage({ params }: PageProps) {
         const orderData = await response.json()
         setOrder(orderData.data.order)
       } else {
-        alert('Orden no encontrada')
+        showError('Orden no encontrada')
         router.push('/admin/orders')
       }
     } catch (error) {
       console.error('Error:', error)
-      alert('Error al cargar la orden')
+      showError('Error al cargar la orden')
       router.push('/admin/orders')
     } finally {
       setLoading(false)
@@ -197,9 +199,7 @@ export default function OrderDetailPage({ params }: PageProps) {
               rel="noopener noreferrer"
               className="btn btn-outline-success"
             >
-              <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16" className="me-1">
-                <path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/>
-              </svg>
+              <MapPin size={16} className="me-1" />
               Tracking Público
             </a>
             <Link
@@ -265,9 +265,7 @@ export default function OrderDetailPage({ params }: PageProps) {
                     <div key={index} className={`timeline-item ${entry.status}`}>
                       <div className="timeline-marker">
                         {entry.status === 'completed' && (
-                          <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16" className="text-success">
-                            <path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"/>
-                          </svg>
+                          <CheckCircle size={16} className="text-success" />
                         )}
                         {entry.status === 'current' && (
                           <div className="spinner-border spinner-border-sm text-primary" role="status">
@@ -312,9 +310,7 @@ export default function OrderDetailPage({ params }: PageProps) {
                 rel="noopener noreferrer"
                 className="btn btn-success"
               >
-                <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16" className="me-1">
-                  <path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/>
-                </svg>
+                <MapPin size={16} className="me-1" />
                 Ver Tracking Público
               </a>
               <Link
@@ -431,10 +427,7 @@ export default function OrderDetailPage({ params }: PageProps) {
               </div>
             ) : (
               <div className="text-center text-muted py-4">
-                <svg width="48" height="48" fill="currentColor" viewBox="0 0 16 16" className="mb-3">
-                  <path d="M14 1a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4.414A2 2 0 0 0 3 11.586l-2 2V2a1 1 0 0 1 1-1h12zM2 0a2 2 0 0 0-2 2v12.793a.5.5 0 0 0 .854.353l2.853-2.853A1 1 0 0 1 4.414 12H14a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2z"/>
-                  <path d="M3 3.5a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5zM3 6a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9A.5.5 0 0 1 3 6zm0 2.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5z"/>
-                </svg>
+                <MessageSquare size={48} className="mb-3" />
                 <p>No hay cartas asignadas a esta orden</p>
                 <p className="small">Las cartas se pueden asignar al editar la orden</p>
               </div>

@@ -1,55 +1,51 @@
-import { Metadata } from 'next'
-import Link from 'next/link'
+'use client'
 
-export const metadata: Metadata = {
-  title: 'Admin Panel - PDT Card Grading',
-  description: 'Panel de administración para gestión de cartas',
-}
+import { useState } from 'react'
+import { Sidebar, MobileSidebar } from '@/components/admin/Sidebar'
+import { Breadcrumb } from '@/components/admin/Breadcrumb'
+import { Menu, CreditCard } from 'lucide-react'
 
 export default function AdminLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  return (
-    <div className="min-vh-100" style={{background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)'}}>
-      {/* Header */}
-      <nav className="navbar navbar-expand-lg navbar-light bg-white shadow-sm border-bottom">
-        <div className="container-fluid">
-          <div className="d-flex align-items-center">
-            <div className="gradient-bg text-white rounded p-2 me-3">
-              <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-            </div>
-            <div>
-              <h5 className="navbar-brand mb-0 fw-bold">PDT Card Grading</h5>
-              <small className="text-muted">Panel de Administración</small>
-            </div>
-          </div>
-          
-          <div className="d-flex gap-2">
-            <Link href="/admin" className="btn btn-outline-primary btn-sm">Dashboard</Link>
-            <div className="dropdown">
-              <button className="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
-                Entidades
-              </button>
-              <ul className="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-                <li><Link className="dropdown-item" href="/admin/cards">Cartas</Link></li>
-                <li><Link className="dropdown-item" href="/admin/customers">Clientes</Link></li>
-                <li><Link className="dropdown-item" href="/admin/orders">Órdenes</Link></li>
-                <li><Link className="dropdown-item" href="/admin/stores">Tiendas</Link></li>
-              </ul>
-            </div>
-            <Link href="/admin/import" className="btn btn-outline-success btn-sm">Importar Excel</Link>
-          </div>
-        </div>
-      </nav>
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
 
-      {/* Main Content */}
-      <main className="container-fluid py-4">
-        <div className="bg-white rounded shadow-sm border">
-          {children}
+  return (
+    <div className="min-vh-100" style={{ background: 'var(--pdt-surface)' }}>
+      {/* Desktop sidebar */}
+      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
+
+      {/* Mobile sidebar */}
+      <MobileSidebar open={mobileOpen} onClose={() => setMobileOpen(false)} />
+
+      {/* Mobile header */}
+      <div className="pdt-mobile-header">
+        <button
+          onClick={() => setMobileOpen(true)}
+          className="btn btn-link p-0 text-dark"
+          aria-label="Abrir menu"
+        >
+          <Menu size={24} />
+        </button>
+        <div className="d-flex align-items-center gap-2">
+          <div className="gradient-bg text-white rounded p-1 d-flex align-items-center justify-content-center" style={{ width: 28, height: 28 }}>
+            <CreditCard size={16} />
+          </div>
+          <span className="fw-bold" style={{ fontSize: '0.9rem' }}>PDT Grading</span>
+        </div>
+        <div style={{ width: 24 }} />
+      </div>
+
+      {/* Content area */}
+      <main className={`pdt-content ${collapsed ? 'sidebar-collapsed' : ''}`}>
+        <div className="p-3 p-lg-4">
+          <Breadcrumb />
+          <div className="bg-white rounded shadow-sm border">
+            {children}
+          </div>
         </div>
       </main>
     </div>

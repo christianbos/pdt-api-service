@@ -91,6 +91,39 @@ export class CustomerService {
     }
   }
 
+  static async findCustomerByEmail(email: string): Promise<Customer | null> {
+    try {
+      const snapshot = await db.collection(COLLECTIONS.CUSTOMERS)
+        .where('email', '==', email.toLowerCase().trim())
+        .limit(1)
+        .get()
+
+      if (snapshot.empty) return null
+
+      return snapshot.docs[0].data() as Customer
+    } finally {
+      cleanupFirebaseConnection()
+    }
+  }
+
+  static async findOrCreateCustomer(data: { name: string; email: string }): Promise<{ customer: Customer; created: boolean }> {
+    const email = data.email.toLowerCase().trim()
+
+    // Buscar por email primero
+    const existing = await this.findCustomerByEmail(email)
+    if (existing) {
+      return { customer: existing, created: false }
+    }
+
+    // Crear nuevo cliente con nombre y email
+    const customer = await this.createCustomer({
+      name: data.name,
+      email: email,
+    })
+
+    return { customer, created: true }
+  }
+
   static async getCustomerOrderHistory(customerId: string): Promise<any[]> {
     try {
       console.log(`👤 [CustomerService] Fetching order history for customer: ${customerId}`)

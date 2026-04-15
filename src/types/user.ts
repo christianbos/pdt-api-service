@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export type UserRole = 'admin' | 'store_owner' | 'customer'
+export type UserRole = 'admin' | 'store_owner' | 'customer' | 'store_pending'
 
 export interface UserProfile {
   uid: string              // Firebase Auth UID
@@ -75,14 +75,14 @@ export const CreateUserProfileSchema = z.object({
   uid: z.string().min(1, 'UID es requerido'),
   email: z.string().email('Email inválido'),
   name: z.string().min(1, 'El nombre es requerido').max(100, 'El nombre no puede exceder 100 caracteres'),
-  role: z.enum(['admin', 'store_owner', 'customer']),
+  role: z.enum(['admin', 'store_owner', 'customer', 'store_pending']),
   storeId: z.string().optional(),
   customerId: z.string().optional()
 })
 
 export const UpdateUserProfileSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido').max(100, 'El nombre no puede exceder 100 caracteres').optional(),
-  role: z.enum(['admin', 'store_owner', 'customer']).optional(),
+  role: z.enum(['admin', 'store_owner', 'customer', 'store_pending']).optional(),
   storeId: z.string().optional(),
   customerId: z.string().optional(),
   isActive: z.boolean().optional()
