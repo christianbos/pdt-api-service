@@ -8,6 +8,15 @@ import { StreamingUploadService } from '@/lib/streamingUpload'
 import { MemoryMonitor } from '@/middleware/memoryMonitor'
 import { TimeoutService } from '@/lib/timeoutService'
 
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+}
+
+// Vercel body size limit: increase to 50MB
+export const maxDuration = 60
+
 interface RouteParams {
   params: Promise<{ certificationNumber: string }>
 }
