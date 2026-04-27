@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import { CreateCardRequest } from '@/types/card'
-import { FileText, Layers, SquareStack, CornerDownRight, Crosshair, UserPlus } from 'lucide-react'
+import { FileText, Layers, Crosshair, Search, Loader2 } from 'lucide-react'
+import { showError } from '@/lib/toast'
 
 interface CardFormProps {
   initialData?: Partial<CreateCardRequest>
@@ -10,151 +11,186 @@ interface CardFormProps {
   submitLabel: string
 }
 
-const tabs = [
-  { id: 'basic', label: 'Info Basica', icon: FileText },
-  { id: 'surface', label: 'Surface', icon: Layers },
-  { id: 'edges', label: 'Edges', icon: SquareStack },
-  { id: 'corners', label: 'Corners', icon: CornerDownRight },
-  { id: 'centering', label: 'Centering', icon: Crosshair },
-  { id: 'assignment', label: 'Asignacion', icon: UserPlus },
-] as const
+const SUPPORTED_SEARCH_TCGS = ['pokemon', 'onepiece', 'magic', 'dragonball', 'digimon']
+const TCG_OPTIONS = [
+  { value: 'Pokemon', label: 'Pokemon' },
+  { value: 'Magic: The Gathering', label: 'Magic: The Gathering' },
+  { value: 'Yu-Gi-Oh!', label: 'Yu-Gi-Oh!' },
+  { value: 'One Piece', label: 'One Piece' },
+  { value: 'Dragon Ball Super', label: 'Dragon Ball Super' },
+  { value: 'Digimon', label: 'Digimon' },
+]
 
-type TabId = typeof tabs[number]['id']
+// Map display TCG names to API search keys
+function tcgToSearchKey(tcg: string): string {
+  const map: Record<string, string> = {
+    'Pokemon': 'pokemon', 'Magic: The Gathering': 'magic', 'Yu-Gi-Oh!': 'yugioh',
+    'One Piece': 'onepiece', 'Dragon Ball Super': 'dragonball', 'Digimon': 'digimon',
+  }
+  return map[tcg] || ''
+}
+
+interface TcgSearchResult {
+  id: string; code?: string; name: string; rarity?: string;
+  images?: { small?: string; large?: string }; set?: string; number?: string; year?: string; artist?: string
+}
+
+function gradeColor(v: number): string {
+  if (v >= 9) return 'var(--pdt-success)'
+  if (v >= 7) return 'var(--pdt-warning)'
+  if (v > 0) return 'var(--pdt-danger)'
+  return 'var(--pdt-text-secondary)'
+}
+
+function avg(...vals: number[]): number {
+  const valid = vals.filter(v => v > 0)
+  if (!valid.length) return 0
+  return Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10
+}
+
+function gradeToText(grade: number): string {
+  if (grade >= 10) return 'PRISTINE+'
+  if (grade >= 9.5) return 'PRISTINE'
+  if (grade >= 9) return 'GEM MINT'
+  if (grade >= 8.5) return 'MINT+'
+  if (grade >= 8) return 'MINT'
+  if (grade >= 7.5) return 'NEAR MINT+'
+  if (grade >= 7) return 'NEAR MINT'
+  if (grade >= 6.5) return 'EXCELLENT+'
+  if (grade >= 6) return 'EXCELLENT'
+  if (grade >= 5.5) return 'VERY GOOD+'
+  if (grade >= 5) return 'VERY GOOD'
+  if (grade >= 4) return 'GOOD'
+  if (grade >= 3) return 'FAIR'
+  if (grade > 0) return 'POOR'
+  return ''
+}
+
+type Side = 'front' | 'back'
 
 export default function CardForm({ initialData, onSubmit, submitLabel }: CardFormProps) {
   const isEditMode = !!initialData?.certificationNumber
   const [loading, setLoading] = useState(false)
-  const [activeTab, setActiveTab] = useState<TabId>('basic')
-  const [customers, setCustomers] = useState<any[]>([])
-  const [orders, setOrders] = useState<any[]>([])
-  const [showAssignment, setShowAssignment] = useState(false)
+  const [activeSide, setActiveSide] = useState<Side>('front')
 
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const customersResponse = await fetch('/api/customers?limit=100', {
-          headers: { 'x-api-key': process.env.NEXT_PUBLIC_API_KEY || '' }
-        })
-        if (customersResponse.ok) {
-          const customersData = await customersResponse.json()
-          setCustomers(customersData.data?.customers || [])
-        }
-        const ordersResponse = await fetch('/api/orders?limit=50', {
-          headers: { 'x-api-key': process.env.NEXT_PUBLIC_API_KEY || '' }
-        })
-        if (ordersResponse.ok) {
-          const ordersData = await ordersResponse.json()
-          const activeOrders = ordersData.data?.orders?.filter((order: any) =>
-            !['completed', 'shipped', 'delivered'].includes(order.status)
-          ) || []
-          setOrders(activeOrders)
-        }
-      } catch (error) {
-        console.error('Error loading customers and orders:', error)
-      }
+  // Basic info
+  const [name, setName] = useState(initialData?.name || '')
+  const [set, setSet] = useState(initialData?.set || '')
+  const [number, setNumber] = useState(initialData?.number || '')
+  const [year, setYear] = useState(initialData?.year || '')
+  const [rarity, setRarity] = useState(initialData?.rarity || '')
+  const [tcg, setTcg] = useState(initialData?.tcg || '')
+  const [version, setVersion] = useState(initialData?.version ?? 1)
+  const [has3DScan, setHas3DScan] = useState(initialData?.has3DScan || false)
+  const [notes, setNotes] = useState(initialData?.notes || '')
+  const [language, setLanguage] = useState((initialData as any)?.language || '')
+  const [illustrator, setIllustrator] = useState((initialData as any)?.illustrator || '')
+
+  // Corners
+  const [cornersFrontTL, setCornersFrontTL] = useState(initialData?.corners?.front?.topLeft ?? 0)
+  const [cornersFrontTR, setCornersFrontTR] = useState(initialData?.corners?.front?.topRight ?? 0)
+  const [cornersFrontBL, setCornersFrontBL] = useState(initialData?.corners?.front?.bottomLeft ?? 0)
+  const [cornersFrontBR, setCornersFrontBR] = useState(initialData?.corners?.front?.bottomRight ?? 0)
+  const [cornersBackTL, setCornersBackTL] = useState(initialData?.corners?.back?.topLeft ?? 0)
+  const [cornersBackTR, setCornersBackTR] = useState(initialData?.corners?.back?.topRight ?? 0)
+  const [cornersBackBL, setCornersBackBL] = useState(initialData?.corners?.back?.bottomLeft ?? 0)
+  const [cornersBackBR, setCornersBackBR] = useState(initialData?.corners?.back?.bottomRight ?? 0)
+
+  // Edges
+  const [edgesFrontL, setEdgesFrontL] = useState(initialData?.edges?.front?.left ?? 0)
+  const [edgesFrontT, setEdgesFrontT] = useState(initialData?.edges?.front?.top ?? 0)
+  const [edgesFrontR, setEdgesFrontR] = useState(initialData?.edges?.front?.right ?? 0)
+  const [edgesFrontB, setEdgesFrontB] = useState(initialData?.edges?.front?.bottom ?? 0)
+  const [edgesBackL, setEdgesBackL] = useState(initialData?.edges?.back?.left ?? 0)
+  const [edgesBackT, setEdgesBackT] = useState(initialData?.edges?.back?.top ?? 0)
+  const [edgesBackR, setEdgesBackR] = useState(initialData?.edges?.back?.right ?? 0)
+  const [edgesBackB, setEdgesBackB] = useState(initialData?.edges?.back?.bottom ?? 0)
+
+  // Surface
+  const [surfFrontColor, setSurfFrontColor] = useState(initialData?.surface?.front?.color ?? 0)
+  const [surfFrontScratches, setSurfFrontScratches] = useState(initialData?.surface?.front?.scratches ?? 0)
+  const [surfBackColor, setSurfBackColor] = useState(initialData?.surface?.back?.color ?? 0)
+  const [surfBackScratches, setSurfBackScratches] = useState(initialData?.surface?.back?.scratches ?? 0)
+  const [surfBent, setSurfBent] = useState(initialData?.surface?.bent ?? 0)
+
+  // Centering
+  const [centFrontLeft, setCentFrontLeft] = useState(initialData?.centering?.front?.left ?? 0)
+  const [centFrontTop, setCentFrontTop] = useState(initialData?.centering?.front?.top ?? 0)
+  const [centBackLeft, setCentBackLeft] = useState(initialData?.centering?.back?.left ?? 0)
+  const [centBackTop, setCentBackTop] = useState(initialData?.centering?.back?.top ?? 0)
+  const [centFrontScore, setCentFrontScore] = useState(initialData?.centering?.frontScore ?? 0)
+  const [centBackScore, setCentBackScore] = useState(initialData?.centering?.backScore ?? 0)
+
+  // Search
+  const [searchResults, setSearchResults] = useState<TcgSearchResult[]>([])
+  const [searching, setSearching] = useState(false)
+  const [showResults, setShowResults] = useState(false)
+  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Calculated scores
+  const cornersScore = avg(cornersFrontTL, cornersFrontTR, cornersFrontBL, cornersFrontBR, cornersBackTL, cornersBackTR, cornersBackBL, cornersBackBR)
+  const edgesScore = avg(edgesFrontL, edgesFrontT, edgesFrontR, edgesFrontB, edgesBackL, edgesBackT, edgesBackR, edgesBackB)
+  const surfaceScore = avg(surfFrontColor, surfFrontScratches, surfBackColor, surfBackScratches, surfBent)
+  const centeringScore = avg(centFrontScore, centBackScore)
+  const finalGrade = avg(cornersScore, edgesScore, surfaceScore, centeringScore)
+  const gradeText = gradeToText(finalGrade)
+
+  // Corner/edge values for active side
+  const corners = activeSide === 'front'
+    ? { tl: cornersFrontTL, tr: cornersFrontTR, bl: cornersFrontBL, br: cornersFrontBR, setTL: setCornersFrontTL, setTR: setCornersFrontTR, setBL: setCornersFrontBL, setBR: setCornersFrontBR }
+    : { tl: cornersBackTL, tr: cornersBackTR, bl: cornersBackBL, br: cornersBackBR, setTL: setCornersBackTL, setTR: setCornersBackTR, setBL: setCornersBackBL, setBR: setCornersBackBR }
+
+  const edges = activeSide === 'front'
+    ? { l: edgesFrontL, t: edgesFrontT, r: edgesFrontR, b: edgesFrontB, setL: setEdgesFrontL, setT: setEdgesFrontT, setR: setEdgesFrontR, setB: setEdgesFrontB }
+    : { l: edgesBackL, t: edgesBackT, r: edgesBackR, b: edgesBackB, setL: setEdgesBackL, setT: setEdgesBackT, setR: setEdgesBackR, setB: setEdgesBackB }
+
+  // TCG search
+  const searchCardApi = async (searchTcg: string, query: string) => {
+    const key = tcgToSearchKey(searchTcg)
+    if (query.length < 2 || !SUPPORTED_SEARCH_TCGS.includes(key)) {
+      setSearchResults([])
+      return
     }
-    if (showAssignment) loadData()
-  }, [showAssignment])
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
+    setSearching(true)
     try {
-      const nextCertNumber = isEditMode
-        ? initialData.certificationNumber!
-        : await generateNextCertificationNumber()
-
-      const form = e.target as HTMLFormElement
-      const formData = new FormData(form)
-
-      const cardData = {
-        name: formData.get('name') as string,
-        set: formData.get('set') as string,
-        number: formData.get('number') as string,
-        year: formData.get('year') as string,
-        rarity: formData.get('rarity') as string,
-        certificationNumber: nextCertNumber,
-        finalGrade: Number(formData.get('finalGrade')) || 10,
-        version: Number(formData.get('version')) || 1,
-        has3DScan: formData.get('has3DScan') === 'on',
-        tcg: formData.get('tcg') as string || '',
-        gradeText: formData.get('gradeText') as string || '',
-        notes: formData.get('notes') as string || '',
-        gradeDate: formData.get('gradeDate')
-          ? new Date(formData.get('gradeDate') as string).toISOString()
-          : new Date().toISOString(),
-        surface: {
-          finalScore: Number(formData.get('surface.finalScore')) || 0,
-          bent: Number(formData.get('surface.bent')) || 0,
-          bentWeight: 0.5,
-          front: {
-            color: Number(formData.get('surface.front.color')) || 0,
-            scratches: Number(formData.get('surface.front.scratches')) || 0,
-            colorWeight: 0.5, scratchesWeight: 0.5, totalWeight: 1.0,
-          },
-          back: {
-            color: Number(formData.get('surface.back.color')) || 0,
-            scratches: Number(formData.get('surface.back.scratches')) || 0,
-            colorWeight: 0.5, scratchesWeight: 0.5, totalWeight: 1.0,
-          }
-        },
-        edges: {
-          finalScore: Number(formData.get('edges.finalScore')) || 0,
-          frontWeight: 0.5, backWeight: 0.5,
-          front: {
-            left: Number(formData.get('edges.front.left')) || 0,
-            top: Number(formData.get('edges.front.top')) || 0,
-            right: Number(formData.get('edges.front.right')) || 0,
-            bottom: Number(formData.get('edges.front.bottom')) || 0
-          },
-          back: {
-            left: Number(formData.get('edges.back.left')) || 0,
-            top: Number(formData.get('edges.back.top')) || 0,
-            right: Number(formData.get('edges.back.right')) || 0,
-            bottom: Number(formData.get('edges.back.bottom')) || 0
-          }
-        },
-        corners: {
-          finalScore: Number(formData.get('corners.finalScore')) || 0,
-          frontWeight: 0.5, backWeight: 0.5,
-          front: {
-            topLeft: Number(formData.get('corners.front.topLeft')) || 0,
-            topRight: Number(formData.get('corners.front.topRight')) || 0,
-            bottomLeft: Number(formData.get('corners.front.bottomLeft')) || 0,
-            bottomRight: Number(formData.get('corners.front.bottomRight')) || 0
-          },
-          back: {
-            topLeft: Number(formData.get('corners.back.topLeft')) || 0,
-            topRight: Number(formData.get('corners.back.topRight')) || 0,
-            bottomLeft: Number(formData.get('corners.back.bottomLeft')) || 0,
-            bottomRight: Number(formData.get('corners.back.bottomRight')) || 0
-          }
-        },
-        centering: {
-          frontScore: Number(formData.get('centering.frontScore')) || 0,
-          backScore: Number(formData.get('centering.backScore')) || 0,
-          finalScore: Number(formData.get('centering.finalScore')) || 0,
-          front: {
-            left: Number(formData.get('centering.front.left')) || 0,
-            top: Number(formData.get('centering.front.top')) || 0,
-            right: Number(formData.get('centering.front.right')) || 0,
-            bottom: Number(formData.get('centering.front.bottom')) || 0
-          },
-          back: {
-            left: Number(formData.get('centering.back.left')) || 0,
-            top: Number(formData.get('centering.back.top')) || 0,
-            right: Number(formData.get('centering.back.right')) || 0,
-            bottom: Number(formData.get('centering.back.bottom')) || 0
-          }
-        }
+      const res = await fetch(`/api/tcg/search?tcg=${key}&name=${encodeURIComponent(query)}&limit=8`, {
+        headers: { 'x-api-key': process.env.NEXT_PUBLIC_API_KEY || '' }
+      })
+      const data = await res.json()
+      if (data.success && data.data?.cards) {
+        setSearchResults(data.data.cards)
+        setShowResults(true)
+      } else {
+        setSearchResults([])
       }
-
-      await onSubmit(cardData)
-    } catch (error: any) {
-      console.error(`Error al crear la carta: ${error.message}`)
+    } catch {
+      setSearchResults([])
     } finally {
-      setLoading(false)
+      setSearching(false)
     }
+  }
+
+  const handleNameChange = (value: string) => {
+    setName(value)
+    if (searchTimeout.current) clearTimeout(searchTimeout.current)
+    if (value.length >= 2) {
+      const currentTcg = tcg
+      searchTimeout.current = setTimeout(() => searchCardApi(currentTcg, value), 400)
+    } else {
+      setSearchResults([])
+      setShowResults(false)
+    }
+  }
+
+  const selectResult = (result: TcgSearchResult) => {
+    setName(result.name)
+    if (result.set) setSet(result.set)
+    if (result.code || result.number) setNumber(result.code || result.number || '')
+    if (result.rarity) setRarity(result.rarity)
+    if (result.year) setYear(result.year)
+    if (result.artist) setIllustrator(result.artist)
+    setSearchResults([])
+    setShowResults(false)
   }
 
   const generateNextCertificationNumber = async (): Promise<number> => {
@@ -165,143 +201,260 @@ export default function CardForm({ initialData, onSubmit, submitLabel }: CardFor
       if (response.ok) {
         const data = await response.json()
         const cards = data.data?.cards || []
-        const maxCertNumber = cards.reduce((max: number, card: any) => {
-          return card.certificationNumber > max ? card.certificationNumber : max
-        }, 0)
-        return maxCertNumber + 1
-      } else {
-        return Date.now() % 1000000
+        return cards.reduce((max: number, card: any) => card.certificationNumber > max ? card.certificationNumber : max, 0) + 1
       }
-    } catch (error) {
-      console.error('Error generating certification number:', error)
+      return Date.now() % 1000000
+    } catch {
       return Date.now() % 1000000
     }
   }
 
+  const handleSubmit = async () => {
+    setLoading(true)
+    try {
+      const finalCertNumber = isEditMode ? initialData.certificationNumber! : await generateNextCertificationNumber()
+      const data: CreateCardRequest = {
+        name, set, number, year, rarity, tcg, notes, language, illustrator,
+        certificationNumber: finalCertNumber,
+        finalGrade, gradeText, version, has3DScan,
+        gradeDate: new Date().toISOString(),
+        surface: {
+          finalScore: surfaceScore, bent: surfBent, bentWeight: 0.5,
+          front: { color: surfFrontColor, scratches: surfFrontScratches, colorWeight: 0.5, scratchesWeight: 0.5, totalWeight: 1.0 },
+          back: { color: surfBackColor, scratches: surfBackScratches, colorWeight: 0.5, scratchesWeight: 0.5, totalWeight: 1.0 },
+        },
+        edges: {
+          finalScore: edgesScore, frontWeight: 0.5, backWeight: 0.5,
+          front: { left: edgesFrontL, top: edgesFrontT, right: edgesFrontR, bottom: edgesFrontB },
+          back: { left: edgesBackL, top: edgesBackT, right: edgesBackR, bottom: edgesBackB },
+        },
+        corners: {
+          finalScore: cornersScore, frontWeight: 0.5, backWeight: 0.5,
+          front: { topLeft: cornersFrontTL, topRight: cornersFrontTR, bottomLeft: cornersFrontBL, bottomRight: cornersFrontBR },
+          back: { topLeft: cornersBackTL, topRight: cornersBackTR, bottomLeft: cornersBackBL, bottomRight: cornersBackBR },
+        },
+        centering: {
+          frontScore: centFrontScore, backScore: centBackScore, finalScore: centeringScore,
+          front: { left: centFrontLeft, top: centFrontTop, right: centFrontLeft, bottom: centFrontTop },
+          back: { left: centBackLeft, top: centBackTop, right: centBackLeft, bottom: centBackTop },
+        },
+      }
+      await onSubmit(data)
+    } catch (error: any) {
+      showError(error.message || 'Error al guardar la carta')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Grade input helper
+  const GradeInput = ({ value, onChange, label, small }: { value: number; onChange: (v: number) => void; label?: string; small?: boolean }) => (
+    <div className="text-center">
+      {label && <small className="text-muted d-block mb-1" style={{ fontSize: '0.7rem' }}>{label}</small>}
+      <input
+        type="number" min={0} max={10} step={0.1} value={value || ''}
+        onChange={(e) => { const v = parseFloat(e.target.value); onChange(isNaN(v) ? 0 : Math.min(10, Math.max(0, v))) }}
+        className="form-control text-center fw-bold"
+        style={{ width: small ? '60px' : '70px', color: gradeColor(value), fontSize: small ? '0.85rem' : '1rem' }}
+        placeholder="0"
+      />
+    </div>
+  )
+
   return (
-    <form onSubmit={handleSubmit}>
-      {/* Tab Navigation */}
-      <div className="pdt-tabs">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`pdt-tab ${activeTab === tab.id ? 'active' : ''}`}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            <tab.icon size={16} />
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* CRITICAL: All tabs rendered with d-none/d-block so FormData captures everything */}
-
-      {/* Tab 1: Info Basica */}
-      <div className={activeTab === 'basic' ? 'd-block' : 'd-none'}>
-        <div className="card mb-4">
-          <div className="card-header">
-            <h3 className="card-title mb-0">Informacion Basica</h3>
-          </div>
-          <div className="card-body">
-            <div className="row g-3">
-              <div className="col-md-6">
-                <label className="form-label">Nombre *</label>
-                <input type="text" name="name" className="form-control" required defaultValue={initialData?.name || ''} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Set *</label>
-                <input type="text" name="set" className="form-control" required defaultValue={initialData?.set || ''} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Numero *</label>
-                <input type="number" name="number" className="form-control" required min="1" defaultValue={initialData?.number || ''} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Ano *</label>
-                <input type="number" name="year" className="form-control" required min="1900" max="2030" defaultValue={initialData?.year || ''} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Rareza *</label>
-                <input type="text" name="rarity" className="form-control" required defaultValue={initialData?.rarity || ''} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Grado Final</label>
-                <input type="number" step="0.5" min="0" max="10" name="finalGrade" defaultValue={initialData?.finalGrade ?? 10} className="form-control" />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Version</label>
-                <input type="number" min="1" name="version" defaultValue={initialData?.version ?? 1} className="form-control" title="Debe ser un numero entero mayor a 0" />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">TCG</label>
-                <input type="text" name="tcg" className="form-control" placeholder="Pokemon, Yu-Gi-Oh, etc." defaultValue={initialData?.tcg || ''} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Texto de Grado</label>
-                <input type="text" name="gradeText" className="form-control" placeholder="NEAR MINT, EXCELLENT, etc." defaultValue={initialData?.gradeText || ''} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Fecha de Gradeo</label>
-                <input type="datetime-local" name="gradeDate" className="form-control" defaultValue={initialData?.gradeDate ? new Date(initialData.gradeDate).toISOString().slice(0, 16) : ''} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Notas</label>
-                <textarea name="notes" className="form-control" rows={2} placeholder="Notas adicionales (opcional)" defaultValue={initialData?.notes || ''} />
-              </div>
-              <div className="col-12">
-                <div className="form-check">
-                  <input type="checkbox" name="has3DScan" className="form-check-input" id="has3DScan" defaultChecked={initialData?.has3DScan || false} />
-                  <label className="form-check-label" htmlFor="has3DScan">Tiene escaneo 3D</label>
+    <div>
+      {/* ===== SECTION 1: Basic Info with TCG Search ===== */}
+      <div className="card border-0 mb-4 shadow-sm">
+        <div className="card-body p-4">
+          <h6 className="fw-semibold mb-3">
+            <FileText size={16} className="me-2" style={{ color: 'var(--pdt-primary)' }} />
+            Informacion de la Carta
+          </h6>
+          <div className="row g-3">
+            <div className="col-md-4">
+              <label className="form-label fw-medium">TCG</label>
+              <select className="form-select" value={tcg} onChange={(e) => { setTcg(e.target.value); setSearchResults([]); setShowResults(false) }}>
+                <option value="">Seleccionar...</option>
+                {TCG_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
+            <div className="col-md-8 position-relative">
+              <label className="form-label fw-medium">Nombre de la carta</label>
+              <div className="position-relative">
+                <input
+                  type="text" className="form-control" value={name}
+                  onChange={(e) => handleNameChange(e.target.value)}
+                  onFocus={() => { if (searchResults.length > 0) setShowResults(true) }}
+                  onBlur={() => setTimeout(() => setShowResults(false), 300)}
+                  placeholder={tcgToSearchKey(tcg) ? 'Escribe para buscar...' : 'Nombre de la carta'}
+                />
+                <div className="position-absolute top-50 translate-middle-y" style={{ right: '12px' }}>
+                  {searching ? <Loader2 size={16} className="text-muted spinner-border spinner-border-sm" /> : tcgToSearchKey(tcg) ? <Search size={16} className="text-muted" /> : null}
                 </div>
               </div>
+              {showResults && searchResults.length > 0 && (
+                <div className="position-absolute w-100 mt-1 bg-white border rounded shadow-lg" style={{ zIndex: 1050, maxHeight: '300px', overflowY: 'auto' }}>
+                  {searchResults.map((r) => (
+                    <button key={r.id} type="button" className="btn btn-light w-100 text-start d-flex align-items-center gap-2 px-3 py-2 border-0 border-bottom" onMouseDown={(e) => e.preventDefault()} onClick={() => selectResult(r)}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {r.images?.small && <img src={r.images.small} alt={r.name} style={{ width: '32px', height: '44px', objectFit: 'contain' }} />}
+                      <div className="text-truncate">
+                        <div className="fw-medium text-truncate" style={{ fontSize: '0.875rem' }}>{r.name}</div>
+                        <small className="text-muted">{r.set}{r.code ? ` · ${r.code}` : ''}{r.rarity ? ` · ${r.rarity}` : ''}</small>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+            <div className="col-md-3"><label className="form-label">Set</label><input className="form-control" value={set} onChange={(e) => setSet(e.target.value)} /></div>
+            <div className="col-md-2"><label className="form-label">Numero</label><input className="form-control" value={number} onChange={(e) => setNumber(e.target.value)} /></div>
+            <div className="col-md-2"><label className="form-label">Ano</label><input type="number" className="form-control" value={year} onChange={(e) => setYear(e.target.value)} /></div>
+            <div className="col-md-3"><label className="form-label">Rareza</label><input className="form-control" value={rarity} onChange={(e) => setRarity(e.target.value)} /></div>
+            <div className="col-md-3"><label className="form-label">Ilustrador</label><input className="form-control" value={illustrator} onChange={(e) => setIllustrator(e.target.value)} placeholder="Nombre del ilustrador" /></div>
+            <div className="col-md-3"><label className="form-label">Idioma</label><input className="form-control" value={language} onChange={(e) => setLanguage(e.target.value)} placeholder="Japones, Ingles, etc." /></div>
+            <div className="col-md-2"><label className="form-label">Version</label><input type="number" className="form-control" value={version} onChange={(e) => setVersion(parseInt(e.target.value) || 1)} min={1} /></div>
           </div>
         </div>
       </div>
 
-      {/* Tab 2: Surface */}
-      <div className={activeTab === 'surface' ? 'd-block' : 'd-none'}>
-        <div className="card mb-4">
-          <div className="card-header">
-            <h3 className="card-title mb-0">Surface</h3>
-          </div>
-          <div className="card-body">
-            <div className="row g-3">
-              <div className="col-md-4">
-                <label className="form-label">Score Final</label>
-                <input type="number" step="0.5" min="0" max="10" name="surface.finalScore" className="form-control" title="Score final de la superficie (0-10)" defaultValue={initialData?.surface?.finalScore ?? 0} />
-              </div>
-              <div className="col-md-4">
-                <label className="form-label">Bent</label>
-                <input type="number" step="0.5" min="0" max="10" name="surface.bent" className="form-control" title="Nivel de curvatura (0-10)" defaultValue={initialData?.surface?.bent ?? 0} />
-              </div>
+      {/* ===== SECTION 2: Visual Card Grading ===== */}
+      <div className="card border-0 mb-4 shadow-sm">
+        <div className="card-body p-4">
+          <div className="d-flex align-items-center justify-content-between mb-4">
+            <h6 className="fw-semibold mb-0">
+              <Layers size={16} className="me-2" style={{ color: 'var(--pdt-accent)' }} />
+              Grading Visual
+            </h6>
+            <div className="btn-group btn-group-sm">
+              <button type="button" className={`btn ${activeSide === 'front' ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => setActiveSide('front')}>Frente</button>
+              <button type="button" className={`btn ${activeSide === 'back' ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => setActiveSide('back')}>Reverso</button>
             </div>
-            <div className="row g-3 mt-3">
-              <div className="col-md-6">
-                <h5 className="card-subtitle mb-3">Front</h5>
-                <div className="row g-2">
-                  <div className="col-6">
-                    <label className="form-label">Color</label>
-                    <input type="number" step="0.5" min="0" max="10" name="surface.front.color" className="form-control" title="Rango: 0-10" defaultValue={initialData?.surface?.front?.color ?? 0} />
-                  </div>
-                  <div className="col-6">
-                    <label className="form-label">Scratches</label>
-                    <input type="number" step="0.5" min="0" max="10" name="surface.front.scratches" className="form-control" title="Rango: 0-10" defaultValue={initialData?.surface?.front?.scratches ?? 0} />
+          </div>
+
+          {/* Visual card layout */}
+          <div className="d-flex justify-content-center">
+            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gridTemplateRows: 'auto 1fr auto', gap: '12px', alignItems: 'center', justifyItems: 'center', maxWidth: '500px', width: '100%' }}>
+              {/* Row 1: top-left corner, top edge, top-right corner */}
+              <GradeInput value={corners.tl} onChange={corners.setTL} label="Esquina Superior Izquierda" small />
+              <GradeInput value={edges.t} onChange={edges.setT} label="Borde Superior" small />
+              <GradeInput value={corners.tr} onChange={corners.setTR} label="Esquina Superior Derecha" small />
+
+              {/* Row 2: left edge, CARD, right edge */}
+              <GradeInput value={edges.l} onChange={edges.setL} label="Borde Izquierdo" small />
+              <div className="w-100 d-flex align-items-center justify-content-center rounded-3 border border-2" style={{ aspectRatio: '3/4', background: '#f8f9fa', borderStyle: 'dashed', borderColor: 'var(--pdt-border)', minHeight: '200px' }}>
+                <div className="text-center text-muted">
+                  <div style={{ fontSize: '2rem', fontWeight: 200, color: 'var(--pdt-border)' }}>
+                    {activeSide === 'front' ? 'Frente' : 'Reverso'}
                   </div>
                 </div>
               </div>
-              <div className="col-md-6">
-                <h5 className="card-subtitle mb-3">Back</h5>
-                <div className="row g-2">
-                  <div className="col-6">
-                    <label className="form-label">Color</label>
-                    <input type="number" step="0.5" min="0" max="10" name="surface.back.color" className="form-control" title="Rango: 0-10" defaultValue={initialData?.surface?.back?.color ?? 0} />
+              <GradeInput value={edges.r} onChange={edges.setR} label="Borde Derecho" small />
+
+              {/* Row 3: bottom-left corner, bottom edge, bottom-right corner */}
+              <GradeInput value={corners.bl} onChange={corners.setBL} label="Esquina Inferior Izquierda" small />
+              <GradeInput value={edges.b} onChange={edges.setB} label="Borde Inferior" small />
+              <GradeInput value={corners.br} onChange={corners.setBR} label="Esquina Inferior Derecha" small />
+            </div>
+          </div>
+
+          {/* Sub-score badges */}
+          <div className="d-flex justify-content-center gap-3 mt-3">
+            <span className="badge bg-primary bg-opacity-10 text-primary px-3 py-2">Esquinas: {cornersScore || '—'}</span>
+            <span className="badge bg-success bg-opacity-10 text-success px-3 py-2">Bordes: {edgesScore || '—'}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* ===== SECTION 3: Surface ===== */}
+      <div className="card border-0 mb-4 shadow-sm">
+        <div className="card-body p-4">
+          <div className="d-flex align-items-center justify-content-between mb-3">
+            <h6 className="fw-semibold mb-0">
+              <Layers size={16} className="me-2" style={{ color: 'var(--pdt-primary)' }} />
+              Superficie ({activeSide === 'front' ? 'Frente' : 'Reverso'})
+            </h6>
+            <span className="badge bg-info bg-opacity-10 text-info px-3 py-2">Final: {surfaceScore || '—'}</span>
+          </div>
+          <div className="row g-3">
+            <div className="col-md-4">
+              <label className="form-label">Color</label>
+              <GradeInput value={activeSide === 'front' ? surfFrontColor : surfBackColor} onChange={activeSide === 'front' ? setSurfFrontColor : setSurfBackColor} />
+            </div>
+            <div className="col-md-4">
+              <label className="form-label">Rayaduras</label>
+              <GradeInput value={activeSide === 'front' ? surfFrontScratches : surfBackScratches} onChange={activeSide === 'front' ? setSurfFrontScratches : setSurfBackScratches} />
+            </div>
+            <div className="col-md-4">
+              <label className="form-label">Dobleces (general)</label>
+              <GradeInput value={surfBent} onChange={setSurfBent} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===== SECTION 4: Centering ===== */}
+      <div className="card border-0 mb-4 shadow-sm">
+        <div className="card-body p-4">
+          <div className="d-flex align-items-center justify-content-between mb-3">
+            <h6 className="fw-semibold mb-0">
+              <Crosshair size={16} className="me-2" style={{ color: 'var(--pdt-warning)' }} />
+              Centrado ({activeSide === 'front' ? 'Frente' : 'Reverso'})
+            </h6>
+            <span className="badge bg-warning bg-opacity-10 text-warning px-3 py-2">Final: {centeringScore || '—'}</span>
+          </div>
+          <div className="row g-3">
+            <div className="col-md-4">
+              <label className="form-label">Izquierda (px)</label>
+              <input type="number" step={0.1} className="form-control text-center fw-bold" style={{ width: '70px', color: 'var(--pdt-warning)' }} value={activeSide === 'front' ? centFrontLeft || '' : centBackLeft || ''} onChange={(e) => (activeSide === 'front' ? setCentFrontLeft : setCentBackLeft)(parseFloat(e.target.value) || 0)} placeholder="0" />
+            </div>
+            <div className="col-md-4">
+              <label className="form-label">Arriba (px)</label>
+              <input type="number" step={0.1} className="form-control text-center fw-bold" style={{ width: '70px', color: 'var(--pdt-warning)' }} value={activeSide === 'front' ? centFrontTop || '' : centBackTop || ''} onChange={(e) => (activeSide === 'front' ? setCentFrontTop : setCentBackTop)(parseFloat(e.target.value) || 0)} placeholder="0" />
+            </div>
+            <div className="col-md-4">
+              <label className="form-label">Score</label>
+              <GradeInput value={activeSide === 'front' ? centFrontScore : centBackScore} onChange={activeSide === 'front' ? setCentFrontScore : setCentBackScore} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===== SECTION 5: Final Grade (calculated) ===== */}
+      <div className="card border-0 mb-4 shadow-sm">
+        <div className="card-body p-4">
+          <h6 className="fw-semibold mb-3">Calificacion Final</h6>
+          <div className="row g-3 align-items-end">
+            <div className="col-auto">
+              <div className="d-flex gap-3">
+                <div className="text-center">
+                  <small className="text-muted d-block mb-1">Esquinas</small>
+                  <span className="badge bg-primary bg-opacity-10 text-primary px-3 py-2 fs-6">{cornersScore || '—'}</span>
+                </div>
+                <div className="text-center">
+                  <small className="text-muted d-block mb-1">Bordes</small>
+                  <span className="badge bg-success bg-opacity-10 text-success px-3 py-2 fs-6">{edgesScore || '—'}</span>
+                </div>
+                <div className="text-center">
+                  <small className="text-muted d-block mb-1">Superficie</small>
+                  <span className="badge bg-info bg-opacity-10 text-info px-3 py-2 fs-6">{surfaceScore || '—'}</span>
+                </div>
+                <div className="text-center">
+                  <small className="text-muted d-block mb-1">Centrado</small>
+                  <span className="badge bg-warning bg-opacity-10 text-warning px-3 py-2 fs-6">{centeringScore || '—'}</span>
+                </div>
+              </div>
+            </div>
+            <div className="col-auto ms-auto">
+              <div className="d-flex align-items-center gap-3">
+                <div className="text-center">
+                  <div className="rounded-3 d-flex align-items-center justify-content-center fw-bold text-white" style={{ width: '72px', height: '72px', fontSize: '1.75rem', background: `linear-gradient(135deg, ${gradeColor(finalGrade)}, ${gradeColor(finalGrade)})` }}>
+                    {finalGrade || '—'}
                   </div>
-                  <div className="col-6">
-                    <label className="form-label">Scratches</label>
-                    <input type="number" step="0.5" min="0" max="10" name="surface.back.scratches" className="form-control" title="Rango: 0-10" defaultValue={initialData?.surface?.back?.scratches ?? 0} />
-                  </div>
+                </div>
+                <div>
+                  <small className="text-muted d-block">Grado</small>
+                  <span className="fw-bold fs-5">{gradeText || '—'}</span>
                 </div>
               </div>
             </div>
@@ -309,166 +462,14 @@ export default function CardForm({ initialData, onSubmit, submitLabel }: CardFor
         </div>
       </div>
 
-      {/* Tab 3: Edges */}
-      <div className={activeTab === 'edges' ? 'd-block' : 'd-none'}>
-        <div className="card mb-4">
-          <div className="card-header">
-            <h3 className="card-title mb-0">Edges</h3>
-          </div>
-          <div className="card-body">
-            <div className="row g-3">
-              <div className="col-md-4">
-                <label className="form-label">Score Final</label>
-                <input type="number" step="0.5" min="0" max="10" name="edges.finalScore" className="form-control" defaultValue={initialData?.edges?.finalScore ?? 0} />
-              </div>
-            </div>
-            <div className="row g-3 mt-3">
-              <div className="col-md-6">
-                <h5 className="card-subtitle mb-3">Front</h5>
-                <div className="row g-2">
-                  <div className="col-6"><label className="form-label">Left</label><input type="number" step="0.5" min="0" max="10" name="edges.front.left" className="form-control" defaultValue={initialData?.edges?.front?.left ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Top</label><input type="number" step="0.5" min="0" max="10" name="edges.front.top" className="form-control" defaultValue={initialData?.edges?.front?.top ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Right</label><input type="number" step="0.5" min="0" max="10" name="edges.front.right" className="form-control" defaultValue={initialData?.edges?.front?.right ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Bottom</label><input type="number" step="0.5" min="0" max="10" name="edges.front.bottom" className="form-control" defaultValue={initialData?.edges?.front?.bottom ?? 0} /></div>
-                </div>
-              </div>
-              <div className="col-md-6">
-                <h5 className="card-subtitle mb-3">Back</h5>
-                <div className="row g-2">
-                  <div className="col-6"><label className="form-label">Left</label><input type="number" step="0.5" min="0" max="10" name="edges.back.left" className="form-control" defaultValue={initialData?.edges?.back?.left ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Top</label><input type="number" step="0.5" min="0" max="10" name="edges.back.top" className="form-control" defaultValue={initialData?.edges?.back?.top ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Right</label><input type="number" step="0.5" min="0" max="10" name="edges.back.right" className="form-control" defaultValue={initialData?.edges?.back?.right ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Bottom</label><input type="number" step="0.5" min="0" max="10" name="edges.back.bottom" className="form-control" defaultValue={initialData?.edges?.back?.bottom ?? 0} /></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Tab 4: Corners */}
-      <div className={activeTab === 'corners' ? 'd-block' : 'd-none'}>
-        <div className="card mb-4">
-          <div className="card-header">
-            <h3 className="card-title mb-0">Corners</h3>
-          </div>
-          <div className="card-body">
-            <div className="row g-3">
-              <div className="col-md-4">
-                <label className="form-label">Score Final</label>
-                <input type="number" step="0.5" min="0" max="10" name="corners.finalScore" className="form-control" defaultValue={initialData?.corners?.finalScore ?? 0} />
-              </div>
-            </div>
-            <div className="row g-3 mt-3">
-              <div className="col-md-6">
-                <h5 className="card-subtitle mb-3">Front</h5>
-                <div className="row g-2">
-                  <div className="col-6"><label className="form-label">Top Left</label><input type="number" step="0.5" min="0" max="10" name="corners.front.topLeft" className="form-control" defaultValue={initialData?.corners?.front?.topLeft ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Top Right</label><input type="number" step="0.5" min="0" max="10" name="corners.front.topRight" className="form-control" defaultValue={initialData?.corners?.front?.topRight ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Bottom Left</label><input type="number" step="0.5" min="0" max="10" name="corners.front.bottomLeft" className="form-control" defaultValue={initialData?.corners?.front?.bottomLeft ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Bottom Right</label><input type="number" step="0.5" min="0" max="10" name="corners.front.bottomRight" className="form-control" defaultValue={initialData?.corners?.front?.bottomRight ?? 0} /></div>
-                </div>
-              </div>
-              <div className="col-md-6">
-                <h5 className="card-subtitle mb-3">Back</h5>
-                <div className="row g-2">
-                  <div className="col-6"><label className="form-label">Top Left</label><input type="number" step="0.5" min="0" max="10" name="corners.back.topLeft" className="form-control" defaultValue={initialData?.corners?.back?.topLeft ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Top Right</label><input type="number" step="0.5" min="0" max="10" name="corners.back.topRight" className="form-control" defaultValue={initialData?.corners?.back?.topRight ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Bottom Left</label><input type="number" step="0.5" min="0" max="10" name="corners.back.bottomLeft" className="form-control" defaultValue={initialData?.corners?.back?.bottomLeft ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Bottom Right</label><input type="number" step="0.5" min="0" max="10" name="corners.back.bottomRight" className="form-control" defaultValue={initialData?.corners?.back?.bottomRight ?? 0} /></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Tab 5: Centering */}
-      <div className={activeTab === 'centering' ? 'd-block' : 'd-none'}>
-        <div className="card mb-4">
-          <div className="card-header">
-            <h3 className="card-title mb-0">Centering</h3>
-          </div>
-          <div className="card-body">
-            <div className="row g-3">
-              <div className="col-md-4">
-                <label className="form-label">Front Score</label>
-                <input type="number" step="0.5" min="0" max="10" name="centering.frontScore" className="form-control" defaultValue={initialData?.centering?.frontScore ?? 0} />
-              </div>
-              <div className="col-md-4">
-                <label className="form-label">Back Score</label>
-                <input type="number" step="0.5" min="0" max="10" name="centering.backScore" className="form-control" defaultValue={initialData?.centering?.backScore ?? 0} />
-              </div>
-              <div className="col-md-4">
-                <label className="form-label">Final Score</label>
-                <input type="number" step="0.5" min="0" max="10" name="centering.finalScore" className="form-control" defaultValue={initialData?.centering?.finalScore ?? 0} />
-              </div>
-            </div>
-            <div className="row g-3 mt-3">
-              <div className="col-md-6">
-                <h5 className="card-subtitle mb-3">Front</h5>
-                <div className="row g-2">
-                  <div className="col-6"><label className="form-label">Left</label><input type="number" step="0.5" min="0" max="10" name="centering.front.left" className="form-control" defaultValue={initialData?.centering?.front?.left ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Top</label><input type="number" step="0.5" min="0" max="10" name="centering.front.top" className="form-control" defaultValue={initialData?.centering?.front?.top ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Right</label><input type="number" step="0.5" min="0" max="10" name="centering.front.right" className="form-control" defaultValue={initialData?.centering?.front?.right ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Bottom</label><input type="number" step="0.5" min="0" max="10" name="centering.front.bottom" className="form-control" defaultValue={initialData?.centering?.front?.bottom ?? 0} /></div>
-                </div>
-              </div>
-              <div className="col-md-6">
-                <h5 className="card-subtitle mb-3">Back</h5>
-                <div className="row g-2">
-                  <div className="col-6"><label className="form-label">Left</label><input type="number" step="0.5" min="0" max="10" name="centering.back.left" className="form-control" defaultValue={initialData?.centering?.back?.left ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Top</label><input type="number" step="0.5" min="0" max="10" name="centering.back.top" className="form-control" defaultValue={initialData?.centering?.back?.top ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Right</label><input type="number" step="0.5" min="0" max="10" name="centering.back.right" className="form-control" defaultValue={initialData?.centering?.back?.right ?? 0} /></div>
-                  <div className="col-6"><label className="form-label">Bottom</label><input type="number" step="0.5" min="0" max="10" name="centering.back.bottom" className="form-control" defaultValue={initialData?.centering?.back?.bottom ?? 0} /></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Tab 6: Assignment */}
-      <div className={activeTab === 'assignment' ? 'd-block' : 'd-none'}>
-        <div className="card mb-4">
-          <div className="card-header d-flex justify-content-between align-items-center">
-            <h3 className="card-title mb-0">Asignacion (Opcional)</h3>
-            <button
-              type="button"
-              onClick={() => setShowAssignment(!showAssignment)}
-              className={`btn btn-sm ${showAssignment ? 'btn-outline-secondary' : 'btn-outline-info'}`}
-            >
-              {showAssignment ? 'Ocultar' : 'Mostrar'} Asignacion
-            </button>
-          </div>
-          {showAssignment && (
-            <div className="card-body">
-              <p className="text-muted mb-4">
-                Puedes asignar esta carta directamente a un cliente o a una orden especifica al crearla.
-              </p>
-              <div className="alert alert-info mt-3">
-                <small>
-                  <strong>Nota:</strong> Las cartas se asignan a clientes a traves de las ordenes. Crea o edita una orden para asignar cartas.
-                </small>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Submit Button - always visible */}
+      {/* Submit */}
       <div className="d-flex justify-content-end">
-        <button type="submit" disabled={loading} className="btn btn-gradient">
+        <button type="button" disabled={loading || !name} onClick={handleSubmit} className="btn btn-gradient d-inline-flex align-items-center gap-2" style={{ minHeight: '48px', paddingLeft: '24px', paddingRight: '24px', fontSize: '0.9375rem', fontWeight: 600 }}>
           {loading ? (
-            <>
-              <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-              Procesando...
-            </>
-          ) : (
-            submitLabel
-          )}
+            <><span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Procesando...</>
+          ) : submitLabel}
         </button>
       </div>
-    </form>
+    </div>
   )
 }

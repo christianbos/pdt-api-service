@@ -94,6 +94,7 @@ export async function POST(request: NextRequest) {
       })
 
       // Mark invitation code as used
+      // eslint-disable-next-line react-hooks/rules-of-hooks
       await InvitationCodeService.useCode(invitationCode, authData.uid)
 
       return NextResponse.json({

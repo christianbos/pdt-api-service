@@ -3,60 +3,50 @@ import { Card } from '@/types/card'
 import path from 'path'
 import fs from 'fs'
 
-// Physical dimensions: 10cm x 14cm converted to points (1cm = 28.3465pt)
-const PAGE_WIDTH = 283.465  // 10cm
-const PAGE_HEIGHT = 396.85  // 14cm
-const MARGIN = 16  // ~5.5mm margin
+const PW = 283.465  // 10cm
+const PH = 396.85   // 14cm
+const M = 14
+const W = PW - M * 2
 
-// Colors - light theme for printing
-const COLORS = {
-  text: '#1A1A1A',
-  textMuted: '#555555',
-  textDimmed: '#888888',
-  yellow: '#B8960F',     // darker yellow for print
-  green: '#22863A',
-  blue: '#2563EB',
-  red: '#DC2626',
-  purple: '#7C3AED',
-  cyan: '#0891B2',
-  cardBg: '#F5F5F5',
-  border: '#D4D4D4',
-  borderLight: '#E5E5E5',
+const C = {
+  text: '#1A1A1A', muted: '#666666', dim: '#999999',
+  yellow: '#B8960F', green: '#22863A', blue: '#2563EB',
+  red: '#DC2626', purple: '#7C3AED', cyan: '#0891B2',
+  bg: '#F0F0F0', border: '#CCCCCC',
 }
 
-function getGradeColor(score: number): string {
-  if (score >= 9.5) return COLORS.yellow
-  if (score >= 8.5) return COLORS.green
-  if (score >= 7.0) return COLORS.blue
-  return COLORS.red
+function gc(s: number): string {
+  if (s >= 9.5) return C.yellow; if (s >= 8.5) return C.green
+  if (s >= 7.0) return C.blue; return C.red
 }
 
-function getGradeText(grade: number): string {
-  if (grade >= 10) return 'PRISTINE'
-  if (grade >= 9.5) return 'GEM MINT'
-  if (grade >= 9) return 'MINT'
-  if (grade >= 8.5) return 'NM-MT+'
-  if (grade >= 8) return 'NM-MT'
-  if (grade >= 7.5) return 'NEAR MINT+'
-  if (grade >= 7) return 'NEAR MINT'
-  if (grade >= 6.5) return 'EX-MT+'
-  if (grade >= 6) return 'EX-MT'
-  if (grade >= 5.5) return 'EXCELLENT+'
-  if (grade >= 5) return 'EXCELLENT'
-  return 'GOOD'
+function gl(g: number): string {
+  if (g >= 10) return 'PRISTINE'; if (g >= 9.5) return 'GEM MINT'
+  if (g >= 9) return 'MINT'; if (g >= 8.5) return 'NM-MT+'
+  if (g >= 8) return 'NM-MT'; if (g >= 7.5) return 'NEAR MINT+'
+  if (g >= 7) return 'NEAR MINT'; if (g >= 6.5) return 'EX-MT+'
+  if (g >= 6) return 'EX-MT'; if (g >= 5.5) return 'EXCELLENT+'
+  if (g >= 5) return 'EXCELLENT'; return 'GOOD'
+}
+
+function f(n: number): string { return n % 1 === 0 ? n.toString() : n.toFixed(1) }
+
+function fmtDate(s: string): string {
+  try {
+    const d = new Date(s)
+    const m = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']
+    return `${d.getUTCDate()} de ${m[d.getUTCMonth()]} de ${d.getUTCFullYear()}`
+  } catch { return s }
 }
 
 export async function generateReportPDF(card: Card): Promise<Buffer> {
   return new Promise(async (resolve, reject) => {
     try {
       const doc = new PDFDocument({
-        size: [PAGE_WIDTH, PAGE_HEIGHT],
-        margins: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN },
-        info: {
-          Title: `PDT Grading - Certificación #${card.certificationNumber}`,
-          Author: 'PDT Grading',
-          Subject: `${card.name} - ${card.certificationNumber}`,
-        },
+        size: [PW, PH],
+        margins: { top: M, bottom: M, left: M, right: M },
+        bufferPages: true,
+        info: { Title: `PDT Grading - #${card.certificationNumber}`, Author: 'PDT Grading' },
       })
 
       const chunks: Buffer[] = []
@@ -64,259 +54,158 @@ export async function generateReportPDF(card: Card): Promise<Buffer> {
       doc.on('end', () => resolve(Buffer.concat(chunks)))
       doc.on('error', reject)
 
-      const contentWidth = PAGE_WIDTH - MARGIN * 2
+      const t = (s: string, x: number, y: number, sz: number, col: string, font: string, w?: number, align?: string) => {
+        doc.fontSize(sz).fillColor(col).font(font)
+        doc.text(s, x, y, { width: w, align: (align || 'left') as any, lineBreak: false, height: sz + 2 })
+      }
 
-      let y = MARGIN
+      const hr = (y: number) => {
+        doc.moveTo(M, y).lineTo(PW - M, y).strokeColor(C.border).lineWidth(0.5).stroke()
+      }
 
-      // ═══════════════════════════════════════
-      // HEADER: Logo
-      // ═══════════════════════════════════════
-      const logoPath = path.join(process.cwd(), 'src', 'assets', 'logo-print.png')
-      const logoFallback = path.join(process.cwd(), 'src', 'assets', 'logotipoblanco.png')
-      const useLogo = fs.existsSync(logoPath) ? logoPath : (fs.existsSync(logoFallback) ? logoFallback : null)
+      // ────────────────────────────────────────────────
+      // PROPORTIONAL LAYOUT CALCULATION
+      // Total usable: PH - 2*M - footer(18) = 350.85pt
+      // Sections allocated proportionally:
+      //   Header (logo+title):  30pt  (~8.5%)
+      //   Grade circle:         72pt  (~20.5%)
+      //   Card info:            50pt  (~14.3%)
+      //   Desglose label:       14pt  (~4%)
+      //   Centrado:             46pt  (~13.1%)
+      //   Esquinas:             36pt  (~10.3%)
+      //   Bordes:               36pt  (~10.3%)
+      //   Superficie:           36pt  (~10.3%)
+      //   Separators/gaps:      31pt  (~8.8%)
+      // ────────────────────────────────────────────────
 
-      if (useLogo) {
-        const logoWidth = 85
-        const logoHeight = 13
-        const logoX = (PAGE_WIDTH - logoWidth) / 2
-        // If using white logo on white bg, draw a dark backing
-        if (!fs.existsSync(logoPath)) {
-          doc.roundedRect(logoX - 6, y - 3, logoWidth + 12, logoHeight + 6, 3)
-            .fillColor('#1A1A1A')
-            .fill()
+      let y = M
+      const half = W / 2
+
+      // ══════════════════════════════════
+      // HEADER — Logo + Title
+      // ══════════════════════════════════
+      const logoMain = path.join(process.cwd(), 'src', 'assets', 'logo-print.png')
+      const logoFb = path.join(process.cwd(), 'src', 'assets', 'logotipoblanco.png')
+      const logo = fs.existsSync(logoMain) ? logoMain : (fs.existsSync(logoFb) ? logoFb : null)
+      if (logo) {
+        const lw = 85, lh = 13, lx = (PW - lw) / 2
+        if (!fs.existsSync(logoMain)) {
+          doc.roundedRect(lx - 5, y - 2, lw + 10, lh + 4, 2).fillColor('#1A1A1A').fill()
         }
-        doc.image(useLogo, logoX, y, { width: logoWidth, height: logoHeight })
-        y += logoHeight + 6
+        doc.image(logo, lx, y, { width: lw, height: lh })
+        y += lh + 5
       }
-
-      // Title: "Certificado de Autenticidad"
-      doc.fontSize(8)
-        .fillColor(COLORS.text)
-        .font('Helvetica-Bold')
-        .text('CERTIFICADO DE AUTENTICIDAD', MARGIN, y, {
-          width: contentWidth,
-          align: 'center',
-        })
+      t('CERTIFICADO DE AUTENTICIDAD', M, y, 7, C.text, 'Helvetica-Bold', W, 'center')
       y += 12
+      hr(y); y += 10
 
-      // Separator
-      doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).strokeColor(COLORS.border).lineWidth(0.5).stroke()
+      // ══════════════════════════════════
+      // GRADE CIRCLE — Hero element
+      // ══════════════════════════════════
+      const color = gc(card.finalGrade)
+      const label = card.gradeText || gl(card.finalGrade)
+      const R = 25, cx = PW / 2, cy = y + R
+
+      doc.circle(cx, cy, R).lineWidth(2.5).strokeColor(color).stroke()
+      t(f(card.finalGrade), cx - R, cy - 12, 20, color, 'Helvetica-Bold', R * 2, 'center')
+      t(label, cx - R, cy + 9, 6, color, 'Helvetica', R * 2, 'center')
+
+      y += R * 2 + 8
+      t('CALIFICACIÓN FINAL', M, y, 5.5, C.dim, 'Helvetica', W, 'center')
       y += 10
+      hr(y); y += 8
 
-      // ═══════════════════════════════════════
-      // CARD INFO - Certificate style rows
-      // ═══════════════════════════════════════
-      const labelX = MARGIN + 4
-      const valueX = MARGIN + 60
-      const valueWidth = contentWidth - 64
-      const lineHeight = 13
+      // ══════════════════════════════════
+      // CARD INFO — Two column layout
+      // ══════════════════════════════════
+      const lOff = 40
+      const infoRowH = 11
 
-      const drawRow = (label: string, value: string) => {
-        doc.fontSize(6)
-          .fillColor(COLORS.textDimmed)
-          .font('Helvetica')
-          .text(label, labelX, y + 1)
-        doc.fontSize(7)
-          .fillColor(COLORS.text)
-          .font('Helvetica-Bold')
-          .text(value, valueX, y, { width: valueWidth })
-        y += lineHeight
+      const fi = (lbl: string, val: string, x: number, row: number) => {
+        const ry = y + row * infoRowH
+        t(lbl, x, ry, 5.5, C.dim, 'Helvetica')
+        t(val, x + lOff, ry, 6.5, C.text, 'Helvetica-Bold')
       }
 
-      drawRow('Certificación', `#${card.certificationNumber}`)
-      drawRow('Nombre', card.name)
-      drawRow('Set', card.set)
+      const cn = card.number.startsWith('#') ? card.number : `#${card.number}`
+      fi('Cert.', `#${card.certificationNumber}`, M + 2, 0)
+      fi('Nombre', card.name, M + 2, 1)
+      fi('Set', card.set, M + 2, 2)
+      fi('Número', cn, M + half, 0)
+      fi('Año', card.year, M + half, 1)
+      fi('Rareza', card.rarity, M + half, 2)
 
-      const cardNumber = card.number.startsWith('#') ? card.number : `#${card.number}`
-      drawRow('Número', cardNumber)
-      drawRow('Año', card.year)
-      drawRow('Rareza', card.rarity)
+      let infoRows = 3
+      if (card.tcg) { fi('TCG', card.tcg, M + 2, 3); infoRows = 4 }
+      y += infoRows * infoRowH + 6
+      hr(y); y += 7
 
-      if (card.tcg) {
-        drawRow('TCG', card.tcg)
-      }
-
-      y += 4
-
-      // Separator
-      doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).strokeColor(COLORS.border).lineWidth(0.5).stroke()
+      t('DESGLOSE DE CALIFICACIONES', M, y, 5.5, C.dim, 'Helvetica', W, 'center')
       y += 10
 
-      // ═══════════════════════════════════════
-      // FINAL GRADE - Prominent display
-      // ═══════════════════════════════════════
-      const gradeColor = getGradeColor(card.finalGrade)
-      const gradeText = card.gradeText || getGradeText(card.finalGrade)
+      // ══════════════════════════════════
+      // SUB-GRADES — Proportional sections
+      // ══════════════════════════════════
+      const catHeaderH = 14
+      const detRowH = 10
+      const sectionGap = 12
 
-      doc.fontSize(6)
-        .fillColor(COLORS.textDimmed)
-        .font('Helvetica')
-        .text('CALIFICACIÓN FINAL', MARGIN, y, {
-          width: contentWidth,
-          align: 'center',
-        })
-      y += 10
-
-      // Grade circle
-      const circleRadius = 26
-      const circleCenterX = PAGE_WIDTH / 2
-      const circleCenterY = y + circleRadius
-
-      doc.circle(circleCenterX, circleCenterY, circleRadius)
-        .lineWidth(2.5)
-        .strokeColor(gradeColor)
-        .stroke()
-
-      // Grade number
-      const gradeStr = card.finalGrade % 1 === 0 ? card.finalGrade.toString() : card.finalGrade.toFixed(1)
-      doc.fontSize(20)
-        .fillColor(gradeColor)
-        .font('Helvetica-Bold')
-        .text(gradeStr, circleCenterX - circleRadius, circleCenterY - 12, {
-          width: circleRadius * 2,
-          align: 'center',
-        })
-
-      // Grade text
-      doc.fontSize(5.5)
-        .fillColor(gradeColor)
-        .font('Helvetica')
-        .text(gradeText, circleCenterX - circleRadius, circleCenterY + 9, {
-          width: circleRadius * 2,
-          align: 'center',
-        })
-
-      y += circleRadius * 2 + 10
-
-      // ═══════════════════════════════════════
-      // SUB-GRADES GRID (2x2)
-      // ═══════════════════════════════════════
-      const colWidth = contentWidth / 2
-      const rowHeight = 40
-
-      const subGrades = [
-        {
-          label: 'Centrado',
-          score: card.centering.finalScore,
-          color: COLORS.green,
-          details: `Anverso: ${card.centering.frontScore}  |  Reverso: ${card.centering.backScore}`,
-        },
-        {
-          label: 'Esquinas',
-          score: card.corners.finalScore,
-          color: COLORS.blue,
-          details: `Anverso: ${avg(card.corners.front)}  |  Reverso: ${avg(card.corners.back)}`,
-        },
-        {
-          label: 'Bordes',
-          score: card.edges.finalScore,
-          color: COLORS.purple,
-          details: `Anverso: ${avg(card.edges.front)}  |  Reverso: ${avg(card.edges.back)}`,
-        },
-        {
-          label: 'Superficie',
-          score: card.surface.finalScore,
-          color: COLORS.cyan,
-          details: `Curv: ${card.surface.bent}  |  Color: ${card.surface.front.color}/${card.surface.back.color}  |  Rayones: ${card.surface.front.scratches}/${card.surface.back.scratches}`,
-        },
-      ]
-
-      for (let i = 0; i < 4; i++) {
-        const col = i % 2
-        const row = Math.floor(i / 2)
-        const x = MARGIN + col * colWidth
-        const cellY = y + row * rowHeight
-        const sg = subGrades[i]
-        const cellPadding = 3
-
-        // Card background
-        doc.roundedRect(x + cellPadding, cellY, colWidth - cellPadding * 2, rowHeight - 4, 3)
-          .fillColor(COLORS.cardBg)
-          .fill()
-
-        // Colored left accent bar
-        doc.roundedRect(x + cellPadding, cellY, 3, rowHeight - 4, 1.5)
-          .fillColor(sg.color)
-          .fill()
-
-        // Label
-        doc.fontSize(6.5)
-          .fillColor(COLORS.text)
-          .font('Helvetica-Bold')
-          .text(sg.label, x + cellPadding + 8, cellY + 6, { width: colWidth - 50 })
-
-        // Score (right-aligned)
-        const scoreColor = getGradeColor(sg.score)
-        const scoreStr = sg.score % 1 === 0 ? sg.score.toString() : sg.score.toFixed(1)
-        doc.fontSize(12)
-          .fillColor(scoreColor)
-          .font('Helvetica-Bold')
-          .text(scoreStr, x + colWidth - 42, cellY + 3, {
-            width: 34,
-            align: 'right',
-          })
-
-        // Details line
-        doc.fontSize(4.5)
-          .fillColor(COLORS.textDimmed)
-          .font('Helvetica')
-          .text(sg.details, x + cellPadding + 8, cellY + 20, {
-            width: colWidth - cellPadding * 2 - 12,
-          })
+      const catH = (name: string, score: number, col: string) => {
+        doc.roundedRect(M, y, W, catHeaderH, 2).fillColor(C.bg).fill()
+        doc.rect(M, y, 3, catHeaderH).fillColor(col).fill()
+        t(name, M + 8, y + 3, 7, C.text, 'Helvetica-Bold')
+        t(f(score), PW - M - 28, y + 1.5, 9, gc(score), 'Helvetica-Bold', 24, 'right')
+        y += catHeaderH + 2
       }
 
-      y += rowHeight * 2 + 8
+      const det = (lbl: string, val: string, x: number) => {
+        t(lbl, x, y, 5.5, C.dim, 'Helvetica')
+        t(val, x + 34, y, 5.5, C.text, 'Helvetica-Bold')
+      }
 
-      // ═══════════════════════════════════════
-      // FOOTER
-      // ═══════════════════════════════════════
-      doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).strokeColor(COLORS.border).lineWidth(0.5).stroke()
-      y += 6
+      // ── CENTRADO ──
+      catH('Centrado', card.centering.finalScore, C.green)
+      det('Anverso:', f(card.centering.frontScore), M + 6)
+      det('Reverso:', f(card.centering.backScore), M + half)
+      y += detRowH
+      const cF = card.centering.front, cB = card.centering.back
+      det('Frente:', `Izq ${f(cF.left)}  Arr ${f(cF.top)}${cF.right != null ? `  Der ${f(cF.right)}` : ''}${cF.bottom != null ? `  Abj ${f(cF.bottom)}` : ''}`, M + 6)
+      y += detRowH
+      det('Reverso:', `Izq ${f(cB.left)}  Arr ${f(cB.top)}${cB.right != null ? `  Der ${f(cB.right)}` : ''}${cB.bottom != null ? `  Abj ${f(cB.bottom)}` : ''}`, M + 6)
+      y += sectionGap
 
-      doc.fontSize(5.5)
-        .fillColor(COLORS.text)
-        .font('Helvetica-Bold')
-        .text('pdtgrading.com', MARGIN, y, {
-          width: contentWidth,
-          align: 'center',
-        })
-      y += 8
+      // ── ESQUINAS ──
+      catH('Esquinas', card.corners.finalScore, C.blue)
+      det('Frente:', `SI ${f(card.corners.front.topLeft)}  SD ${f(card.corners.front.topRight)}  II ${f(card.corners.front.bottomLeft)}  ID ${f(card.corners.front.bottomRight)}`, M + 6)
+      y += detRowH
+      det('Reverso:', `SI ${f(card.corners.back.topLeft)}  SD ${f(card.corners.back.topRight)}  II ${f(card.corners.back.bottomLeft)}  ID ${f(card.corners.back.bottomRight)}`, M + 6)
+      y += sectionGap
 
+      // ── BORDES ──
+      catH('Bordes', card.edges.finalScore, C.purple)
+      det('Frente:', `Arr ${f(card.edges.front.top)}  Der ${f(card.edges.front.right)}  Abj ${f(card.edges.front.bottom)}  Izq ${f(card.edges.front.left)}`, M + 6)
+      y += detRowH
+      det('Reverso:', `Arr ${f(card.edges.back.top)}  Der ${f(card.edges.back.right)}  Abj ${f(card.edges.back.bottom)}  Izq ${f(card.edges.back.left)}`, M + 6)
+      y += sectionGap
+
+      // ── SUPERFICIE ──
+      catH('Superficie', card.surface.finalScore, C.cyan)
+      det('Curvatura:', f(card.surface.bent), M + 6)
+      y += detRowH
+      det('Frente:', `Color ${f(card.surface.front.color)}  Rayones ${f(card.surface.front.scratches)}`, M + 6)
+      det('Reverso:', `Color ${f(card.surface.back.color)}  Rayones ${f(card.surface.back.scratches)}`, M + half)
+
+      // ══════════════════════════════════
+      // FOOTER — Anchored to bottom
+      // ══════════════════════════════════
+      const fy = PH - M - 16
+      hr(fy)
+      t('pdtgrading.com', M, fy + 3, 5.5, C.text, 'Helvetica-Bold', W, 'center')
       if (card.gradeDate) {
-        const formattedDate = formatDate(card.gradeDate)
-        doc.fontSize(5)
-          .fillColor(COLORS.textDimmed)
-          .font('Helvetica')
-          .text(`Fecha de gradeo: ${formattedDate}`, MARGIN, y, {
-            width: contentWidth,
-            align: 'center',
-          })
+        t(`Fecha de gradeo: ${fmtDate(card.gradeDate)}`, M, fy + 11, 4.5, C.dim, 'Helvetica', W, 'center')
       }
 
       doc.end()
-    } catch (error) {
-      reject(error)
-    }
+    } catch (error) { reject(error) }
   })
-}
-
-function formatDate(dateStr: string): string {
-  try {
-    const date = new Date(dateStr)
-    const months = [
-      'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-      'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
-    ]
-    return `${date.getUTCDate()} de ${months[date.getUTCMonth()]} de ${date.getUTCFullYear()}`
-  } catch {
-    return dateStr
-  }
-}
-
-// Helper: average of object values (for corners/edges)
-function avg(obj: Record<string, number>): string {
-  const values = Object.values(obj).filter(v => typeof v === 'number')
-  if (values.length === 0) return '—'
-  const average = values.reduce((a, b) => a + b, 0) / values.length
-  return average % 1 === 0 ? average.toString() : average.toFixed(1)
 }

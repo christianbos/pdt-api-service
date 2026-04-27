@@ -25,6 +25,9 @@ export interface TcgCardResult {
     large?: string
   }
   set?: string
+  year?: string
+  number?: string
+  artist?: string
   // Pokemon specific
   hp?: string
   // Generic
@@ -113,6 +116,10 @@ export class ApiTcgService {
   }
 
   private static normalizeCard(card: any, tcg: string): TcgCardResult {
+    // Extract year from set.releaseDate (e.g. "2019/04/05" → "2019")
+    const releaseDate = typeof card.set === 'object' ? card.set?.releaseDate : undefined
+    const year = releaseDate ? releaseDate.split('/')[0] : undefined
+
     return {
       id: card.id || card.code || '',
       code: card.code,
@@ -124,6 +131,9 @@ export class ApiTcgService {
         large: card.images.large,
       } : undefined,
       set: typeof card.set === 'object' ? card.set?.name : card.set,
+      year,
+      number: card.number,
+      artist: card.artist,
       hp: card.hp,
       cost: card.cost,
       power: card.power,

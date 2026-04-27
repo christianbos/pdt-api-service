@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import QuickCardForm from '@/components/QuickCardForm'
+import CardForm from '@/components/CardForm'
 import { CreateCardRequest } from '@/types/card'
 import { Plus } from 'lucide-react'
 import { showSuccess, showError } from '@/lib/toast'
@@ -20,11 +20,12 @@ export default function NewCardPage() {
     })
 
     if (response.ok) {
-      showSuccess('Carta creada exitosamente')
+      showSuccess('Carta creada exitosamente. Ahora puedes subir las imagenes.')
       router.push(`/admin/cards/${data.certificationNumber}/edit`)
     } else {
       const errorData = await response.json().catch(() => null)
-      throw new Error(errorData?.error || 'Error al crear la carta')
+      const details = errorData?.details?.map((d: any) => `${d.path?.join('.')}: ${d.message}`).join(', ')
+      throw new Error(details || errorData?.error || 'Error al crear la carta')
     }
   }
 
@@ -37,12 +38,12 @@ export default function NewCardPage() {
           </div>
           <div>
             <h1 className="h3 mb-0 fw-bold">Nueva Carta</h1>
-            <small className="text-muted">Registra una nueva carta con los datos basicos. Puedes completar los detalles de gradeo despues.</small>
+            <small className="text-muted">Busca la carta, llena el grading visual y guarda.</small>
           </div>
         </div>
       </div>
 
-      <QuickCardForm onSubmit={handleSubmit} />
+      <CardForm onSubmit={handleSubmit} submitLabel="Crear Carta" />
     </div>
   )
 }

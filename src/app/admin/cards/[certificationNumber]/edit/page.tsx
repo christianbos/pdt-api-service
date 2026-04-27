@@ -4,8 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import CardForm from '@/components/CardForm'
 import { Card, CreateCardRequest } from '@/types/card'
-import { CardImageGallery } from '@/components/admin/CardImageGallery'
-import { BatchImageUploader } from '@/components/admin/BatchImageUploader'
+import { VisualImageUploader } from '@/components/admin/VisualImageUploader'
 import { showSuccess, showError } from '@/lib/toast'
 import { Pencil, FileText, Image } from 'lucide-react'
 
@@ -153,22 +152,11 @@ export default function EditCardPage({ params }: PageProps) {
           submitLabel="Actualizar Carta"
         />
       ) : (
-        <div className="space-y-4">
-          {/* Galería de imágenes existentes */}
-          <CardImageGallery 
-            images={card.images}
-            certificationNumber={card.certificationNumber}
-            onImageDeleted={fetchCard}
-          />
-          
-          {/* Uploader por lotes */}
-          <div className="mt-4">
-            <BatchImageUploader 
-              certificationNumber={card.certificationNumber}
-              onUploadComplete={() => fetchCard()}
-            />
-          </div>
-        </div>
+        <VisualImageUploader
+          certificationNumber={card.certificationNumber}
+          images={card.images}
+          onUploadComplete={() => fetchCard()}
+        />
       )}
     </div>
   )

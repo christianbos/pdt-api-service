@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Configuración para manejar archivos grandes en API routes
-  serverExternalPackages: ['sharp'],
+  serverExternalPackages: ['sharp', 'pdfkit'],
   
   // Request timeout and memory optimizations
   async headers() {

@@ -166,6 +166,8 @@ export interface CreateCardRequest {
   gradeText?: string;
   notes?: string | null;
   gradeDate?: string;
+  language?: string;
+  illustrator?: string;
   surface: Surface;
   edges: Edges;
   corners: Corners;
